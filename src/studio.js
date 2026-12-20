@@ -1,19 +1,19 @@
 import { Chess, SQUARES } from 'chess.js';
 import { connectCoach } from './coach.js';
 import { drawArrows } from './arrows.js';
+import { description, localize, text } from './panel-language.js';
+import { showReview, hideReview } from './review-prompt.js';
 
 const byId = id => document.getElementById(id);
 const board = byId('board');
 const game = new Chess();
+const initialFen = game.fen();
 const played = [];
-const pieceNames = { p: 'peão', b: 'bispo', n: 'cavalo', r: 'torre', q: 'dama', k: 'rei' };
-const initials = { B: 'B', N: 'C', R: 'T', Q: 'D', K: 'R' };
-const descriptions = {
-  default: 'Busca o melhor lance da posição.',
-  sacrifice: 'Arrisca material em busca de brilhantes.',
-  noob: 'Busca o pior lance da posição.',
-  tricky: 'Procura ameaças e armadilhas táticas.',
+const pieceNames = {
+  p: ['peão', 'pawn'], b: ['bispo', 'bishop'], n: ['cavalo', 'knight'],
+  r: ['torre', 'rook'], q: ['dama', 'queen'], k: ['rei', 'king'],
 };
+const initials = { B: 'B', N: 'C', R: 'T', Q: 'D', K: 'R' };
 let flipped = false;
 let finished = false;
 let selected = null;
@@ -29,6 +29,13 @@ function pieceIcon({ type, color }) {
   use.setAttribute('href', '#piece-' + type);
   svg.append(use);
   return svg;
+}
+
+function squareLabel(piece) {
+  if (!piece) return text('vazia', 'empty');
+  const [pt, en] = pieceNames[piece.type];
+  const white = piece.color === 'w';
+  return text(pt + (white ? ' das brancas' : ' das pretas'), (white ? 'white ' : 'black ') + en);
 }
 
 // Keep the same 64 focusable cells when a move changes the position.
@@ -71,8 +78,9 @@ function renderBoard() {
     if (target) cell.classList.add(target.captured ? 'capture' : 'legal');
     if (check && piece?.type === 'k' && piece.color === game.turn()) cell.classList.add('check');
     cell.setAttribute('aria-pressed', square === selected);
-    const label = piece ? pieceNames[piece.type] + (piece.color === 'w' ? ' das brancas' : ' das pretas') : 'vazia';
-    cell.setAttribute('aria-label', [square, label, ...(target ? ['destino possível'] : [])].join(', '));
+    const label = [square, squareLabel(piece)];
+    if (target) label.push(text('destino possível', 'legal destination'));
+    cell.setAttribute('aria-label', label.join(', '));
     cell.draggable = !finished && piece?.color === game.turn();
     const key = piece ? piece.color + piece.type : '';
     if (cell.dataset.piece !== key) {
@@ -100,8 +108,8 @@ function choose(square) {
     const dialog = byId('promotion');
     byId('choices').replaceChildren(...['q', 'r', 'b', 'n'].map(type => {
       const button = document.createElement('button');
-      button.title = pieceNames[type];
-      button.setAttribute('aria-label', pieceNames[type]);
+      button.dataset.type = type;
+      button.title = button.ariaLabel = text(...pieceNames[type]);
       button.append(pieceIcon({ color: move.color, type }));
       button.addEventListener('click', () => {
         dialog.close();
@@ -136,12 +144,24 @@ board.addEventListener('dragend', () => { dragging = false; });
 
 function result() {
   const white = game.turn() === 'w';
-  if (game.isCheckmate()) return [white ? 'Pretas vencem' : 'Brancas vencem', 'Xeque-mate'];
-  if (game.isStalemate()) return ['Empate', 'Rei afogado'];
-  if (game.isInsufficientMaterial()) return ['Empate', 'Material insuficiente'];
-  if (game.isThreefoldRepetition()) return ['Empate', 'Tripla repetição'];
-  if (game.isDrawByFiftyMoves()) return ['Empate', 'Regra dos 50 lances'];
-  return [white ? 'Vez das brancas' : 'Vez das pretas', game.isCheck() ? 'Xeque' : ''];
+  if (game.isCheckmate()) {
+    return [white ? text('Pretas vencem', 'Black wins') : text('Brancas vencem', 'White wins'),
+      text('Xeque-mate', 'Checkmate')];
+  }
+  const draw = text('Empate', 'Draw');
+  if (game.isStalemate()) return [draw, text('Rei afogado', 'Stalemate')];
+  if (game.isInsufficientMaterial()) return [draw, text('Material insuficiente', 'Insufficient material')];
+  if (game.isThreefoldRepetition()) return [draw, text('Tripla repetição', 'Threefold repetition')];
+  if (game.isDrawByFiftyMoves()) return [draw, text('Regra dos 50 lances', 'Fifty-move rule')];
+  return [white ? text('Vez das brancas', 'White to move') : text('Vez das pretas', 'Black to move'),
+    game.isCheck() ? text('Xeque', 'Check') : ''];
+}
+
+function renderResult() {
+  const [turn, outcome] = result();
+  byId('turn').className = finished ? '' : game.turn() === 'w' ? 'white' : 'black';
+  byId('turn').textContent = turn;
+  byId('outcome').textContent = outcome;
 }
 
 function renderHistory() {
@@ -155,7 +175,7 @@ function renderHistory() {
       row.insertCell();
     }
     const cell = history.lastElementChild.cells[1 + index % 2];
-    cell.textContent = move.san.replace(/[KQRBN]/g, letter => initials[letter]);
+    cell.textContent = text(move.san.replace(/[KQRBN]/g, letter => initials[letter]), move.san);
     cell.title = move.from + ' → ' + move.to;
     if (index === played.length - 1) cell.classList.add('latest');
   });
@@ -166,13 +186,14 @@ function renderHistory() {
 
 function formatSuggestion(uci) {
   if (!uci) return '';
-  const promotion = uci[4] ? '=' + initials[uci[4].toUpperCase()] : '';
+  const letter = uci[4]?.toUpperCase();
+  const promotion = letter ? '=' + text(initials[letter], letter) : '';
   return uci.slice(0, 2) + ' → ' + uci.slice(2, 4) + promotion;
 }
 
 function renderSuggestions(moves) {
   suggestions = moves;
-  drawArrows(byId('arrows'), moves, flipped);
+  drawArrows(byId('arrows'), moves, flipped, text('pt','en'));
   byId('suggestions').hidden = !moves.length;
   byId('best').textContent = formatSuggestion(moves[0]);
   byId('second').textContent = formatSuggestion(moves[1]);
@@ -180,26 +201,34 @@ function renderSuggestions(moves) {
 
 const colors = document.querySelectorAll('input[name=color]');
 const coach = connectCoach(({ settings, moves, status }) => {
+  if (localize(settings.language)) {
+    renderBoard();
+    renderResult();
+    renderHistory();
+    for (const button of byId('choices').children) {
+      button.title = button.ariaLabel = text(...pieceNames[button.dataset.type]);
+    }
+  }
   byId('enabled').checked = settings.enabled;
   for (const color of colors) color.checked = color.value === settings.color;
   byId('personality').value = settings.personality;
-  byId('description').textContent = descriptions[settings.personality];
-  byId('status').textContent = finished ? 'Partida encerrada.' : status;
+  byId('description').textContent = description(settings.personality);
+  byId('status').textContent = finished ? text('Partida encerrada.', 'Game over.') : status;
   const show = settings.enabled && settings.color === game.turn() && !finished;
   renderSuggestions(show ? moves : []);
 });
 
 function updateGame() {
+  const wasFinished = finished;
   finished = game.isGameOver();
-  const [turn, outcome] = result();
-  byId('turn').className = finished ? '' : game.turn() === 'w' ? 'white' : 'black';
-  byId('turn').textContent = turn;
-  byId('outcome').textContent = outcome;
+  renderResult();
   byId('undo').disabled = !played.length;
   renderSuggestions([]);
   coach.setPosition(finished ? null : game.fen());
   select(null);
   renderHistory();
+  if (finished && !wasFinished) showReview({ startFen: initialFen, moves: played.map(move => move.lan) });
+  if (!finished && wasFinished) hideReview();
 }
 
 byId('enabled').addEventListener('change', event => coach.setSettings({ enabled: event.target.checked }));

@@ -1,0 +1,38 @@
+import { validGame } from './position.js';
+
+export function validateReview(data) {
+  if (!Array.isArray(data?.moves) || !data.moves.length || data.moves.length > 4096) return null;
+  const game = validGame(data.startFen);
+  if (!game) return null;
+  for (const uci of data.moves) {
+    if (typeof uci !== 'string' || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) return null;
+    try {
+      const move = game.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+      if (move.lan !== uci) return null;
+    } catch {
+      return null;
+    }
+  }
+  return { startFen: data.startFen, moves: data.moves };
+}
+
+// Only the random reference appears in the address. No game or user data
+// leaves the extension. Keep reviews separate when several tabs finish.
+export async function openReview(data) {
+  const game = validateReview(data);
+  if (!game) return false;
+  const id = crypto.randomUUID();
+  const entries = Object.entries(await chrome.storage.session.get(null))
+    .filter(([key]) => key.startsWith('review:')).sort((a,b) => b[1].time - a[1].time);
+  await chrome.storage.session.remove(entries.slice(19).map(([key]) => key));
+  await chrome.storage.session.set({ ['review:' + id]: { game, time: Date.now() } });
+  await chrome.tabs.create({ url: chrome.runtime.getURL('review.html#' + id) });
+  return true;
+}
+
+export async function readReview() {
+  const id = location.hash.slice(1);
+  if (!/^[a-f0-9-]{36}$/.test(id)) return null;
+  const key = 'review:' + id;
+  return (await chrome.storage.session.get(key))[key]?.game ?? null;
+}

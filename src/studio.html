@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Treino local · ChessBestMove</title>
+  <title data-en="Local practice · ChessBestMove">Treino local · ChessBestMove</title>
   <link rel="stylesheet" href="studio.css">
   <script type="module" src="studio.js"></script>
 </head>
@@ -72,54 +72,55 @@
       <span>Chess<span>BestMove</span></span>
     </div>
     <div class="context">
-      <h1>Treino local</h1>
-      <span>Dois jogadores no mesmo dispositivo · Sem rating</span>
+      <h1 data-en="Local practice">Treino local</h1>
+      <span data-en="Two players on one device · Unrated">Dois jogadores no mesmo dispositivo · Sem rating</span>
     </div>
+    <button id="language">EN</button>
     <button id="new" class="primary">
-      <svg aria-hidden="true"><use href="#icon-new"/></svg>Nova partida
+      <svg aria-hidden="true"><use href="#icon-new"/></svg><span data-en="New game">Nova partida</span>
     </button>
   </header>
 
   <main>
-    <section class="play" aria-label="Partida">
+    <section class="play" aria-label="Partida" data-label-en="Game">
       <div class="toolbar">
         <div class="result" role="status">
           <span id="turn" class="white"></span>
           <span id="outcome"></span>
         </div>
-        <button id="undo" title="Desfazer o último lance" aria-label="Desfazer o último lance" disabled>
-          <svg aria-hidden="true"><use href="#icon-undo"/></svg><span>Desfazer</span>
+        <button id="undo" title="Desfazer o último lance" aria-label="Desfazer o último lance" data-label-en="Undo last move" disabled>
+          <svg aria-hidden="true"><use href="#icon-undo"/></svg><span data-en="Undo">Desfazer</span>
         </button>
-        <button id="flip" title="Virar o tabuleiro" aria-label="Virar o tabuleiro">
-          <svg aria-hidden="true"><use href="#icon-flip"/></svg><span>Virar</span>
+        <button id="flip" title="Virar o tabuleiro" aria-label="Virar o tabuleiro" data-label-en="Flip board">
+          <svg aria-hidden="true"><use href="#icon-flip"/></svg><span data-en="Flip">Virar</span>
         </button>
       </div>
       <div class="surface">
-        <div id="board" role="group" aria-label="Tabuleiro de xadrez"></div>
+        <div id="board" role="group" aria-label="Tabuleiro de xadrez" data-label-en="Chessboard"></div>
         <div id="arrows" aria-hidden="true"></div>
       </div>
     </section>
 
-    <aside aria-label="Controles e lances">
+    <aside aria-label="Controles e lances" data-label-en="Controls and moves">
       <section class="panel coach">
         <div class="section-heading">
-          <h2 id="coach-label">Dicas do Stockfish</h2>
+          <h2 id="coach-label" data-en="Stockfish hints">Dicas do Stockfish</h2>
           <input id="enabled" type="checkbox" role="switch" aria-labelledby="coach-label">
         </div>
         <fieldset>
-          <legend>Mostrar dicas para</legend>
+          <legend data-en="Show hints for">Mostrar dicas para</legend>
           <div class="colors">
-            <label><input type="radio" name="color" value="w"><span class="white">Brancas</span></label>
-            <label><input type="radio" name="color" value="b"><span class="black">Pretas</span></label>
+            <label><input type="radio" name="color" value="w"><span class="white" data-en="White">Brancas</span></label>
+            <label><input type="radio" name="color" value="b"><span class="black" data-en="Black">Pretas</span></label>
           </div>
         </fieldset>
         <div class="personality">
-          <label for="personality">Personalidade</label>
+          <label for="personality" data-en="Personality">Personalidade</label>
           <select id="personality" aria-describedby="description">
             <option value="default">Default</option>
-            <option value="sacrifice">Sacrificador</option>
+            <option value="sacrifice" data-en="Sacrificer">Sacrificador</option>
             <option value="noob">Noob</option>
-            <option value="tricky">Traiçoeiro</option>
+            <option value="tricky" data-en="Tricky">Traiçoeiro</option>
           </select>
           <p id="description"></p>
         </div>
@@ -133,34 +134,34 @@
       <section class="panel history">
         <div class="section-heading">
           <svg aria-hidden="true"><use href="#icon-history"/></svg>
-          <h2>Lances</h2>
+          <h2 data-en="Moves">Lances</h2>
         </div>
         <div class="log">
           <div class="scroll">
-            <table aria-label="Histórico de lances">
-              <thead><tr><th>#</th><th>Brancas</th><th>Pretas</th></tr></thead>
+            <table aria-label="Histórico de lances" data-label-en="Move history">
+              <thead><tr><th>#</th><th data-en="White">Brancas</th><th data-en="Black">Pretas</th></tr></thead>
               <tbody id="history"></tbody>
             </table>
-            <p id="empty">Mova uma peça para começar.</p>
+            <p id="empty" data-en="Move a piece to start.">Mova uma peça para começar.</p>
           </div>
         </div>
       </section>
     </aside>
   </main>
-  <footer>Só o modo Default com dicas ativas envia a posição ao Stockfish.online. Feito pelo Codex (IA). Pode conter erros.</footer>
+  <footer data-en="Only Default with hints enabled sends the position to Stockfish.online. Made by Codex (AI). May contain errors.">Só o modo Default com dicas ativas envia a posição ao Stockfish.online. Feito pelo Codex (IA). Pode conter erros.</footer>
 
   <dialog id="confirm" aria-labelledby="confirm-title">
-    <h2 id="confirm-title">Começar uma nova partida?</h2>
-    <p>Você perderá os lances da partida atual.</p>
+    <h2 id="confirm-title" data-en="Start a new game?">Começar uma nova partida?</h2>
+    <p data-en="The moves from the current game will be lost.">Você perderá os lances da partida atual.</p>
     <form method="dialog">
-      <button autofocus value="cancel">Cancelar</button>
-      <button class="primary" value="start">Nova partida</button>
+      <button autofocus value="cancel" data-en="Cancel">Cancelar</button>
+      <button class="primary" value="start" data-en="New game">Nova partida</button>
     </form>
   </dialog>
   <dialog id="promotion" aria-labelledby="promotion-title">
-    <h2 id="promotion-title">Promover peão</h2>
+    <h2 id="promotion-title" data-en="Promote pawn">Promover peão</h2>
     <div id="choices"></div>
-    <form method="dialog"><button>Cancelar</button></form>
+    <form method="dialog"><button data-en="Cancel">Cancelar</button></form>
   </dialog>
 </body>
 </html>

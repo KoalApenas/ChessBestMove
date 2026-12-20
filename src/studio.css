@@ -54,7 +54,8 @@ svg:not(.piece, .logo, .symbols) {
 .logo { width: 40px; height: 40px; }
 .context { padding-left: 22px; border-left: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 h1 { color: #f6faff; font-size: 16px; }
-#new, #undo, #enabled { margin-left: auto; }
+#language, #undo, #enabled { margin-left: auto; }
+#language { padding-inline: 11px; }
 footer { padding: 14px 0; color: var(--muted); text-align: center; font-size: 12px; }
 
 main { display: grid; gap: var(--gap); grid-template-columns: minmax(0, 1fr) var(--sidebar); }
@@ -212,9 +213,13 @@ dialog form, #choices { display: flex; justify-content: flex-end; gap: 10px; mar
   .brand { font-size: 16px; gap: 7px; }
   .logo { width: 31px; height: 31px; }
   .masthead { gap: 10px; }
-  #new { font-size: 13px; padding: 8px 10px; }
+  #new, #language { font-size: 13px; padding: 8px 10px; }
   #new svg, .toolbar button span { display: none; }
   .toolbar button { padding: 9px; }
   .context { font-size: 12px; }
   #turn { font-size: 17px; }
+}
+@media (max-width: 370px) {
+  .brand .logo { display: none; }
+  #new, #language { padding-inline: 6px; }
 }

@@ -6,7 +6,7 @@ const MAX_LOSS = { sacrifice: 150, tricky: 100 };
 
 // Estimate the material offered on the destination square after one recapture.
 // Check that the opponent can actually take it (pins and checks matter).
-function offeredMaterial(after, move) {
+export function offeredMaterial(after, move) {
   const investment = VALUE[move.piece] - (VALUE[move.captured] ?? 0);
   if (move.piece === 'k' || investment < 100) return 0;
 
@@ -22,7 +22,7 @@ function offeredMaterial(after, move) {
   return offer;
 }
 
-function tactics(after, move) {
+export function tactics(after, move) {
   let threats = 0;
   let bonus = (move.captured ? 8 : 0) + (move.promotion ? 20 : 0);
   for (const target of after.board().flat()) {

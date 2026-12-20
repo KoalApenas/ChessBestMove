@@ -3,8 +3,9 @@ import { Chess } from 'chess.js';
 import { strict as assert } from 'node:assert';
 import { resolve } from 'node:path';
 import { mkdir } from 'node:fs/promises';
+import { inspectReview, friendTests } from './review-test.js';
 
-const extension = resolve('dist');
+const extension = resolve(process.env.EXTENSION_DIR || 'dist');
 const browser = process.env.BROWSER_PATH;
 const liveAPI = process.argv.includes('--online');
 const context = await chromium.launchPersistentContext('', {
@@ -80,7 +81,15 @@ async function localTests(url) {
   for (const move of ['f2f3', 'e7e5', 'g2g4', 'd8h4']) await clickMove(move);
   await page.getByText('Xeque-mate', { exact: true }).waitFor();
   assert.equal(await page.locator('[data-move]').count(), 0);
+  await page.click('#language');
+  await page.getByText('Free review', {exact:true}).waitFor();
+  await page.getByText('Checkmate', {exact:true}).waitFor();
+  await page.click('#language');
+  await page.getByText('Revisar grátis', {exact:true}).waitFor();
+  await page.screenshot({ path: 'artifacts/fim.png', fullPage: true });
+  await inspectReview(context, page, 4);
   await page.click('#new');
+  await page.locator('#chessbestmove-review').waitFor({ state: 'detached' });
   await page.getByText('Vez das brancas').waitFor();
   await page.close();
 }
@@ -144,6 +153,14 @@ async function botTests(url) {
   await overlay.waitFor({ state: 'detached' });
   await board.evaluate(node => { node.id = 'board-play-computer'; });
   await checkArrows(page, game);
+  await page.evaluate(() => {
+    const title = document.createElement('div');
+    title.className = 'game-over-modal-title-component';
+    title.textContent = 'You won';
+    document.body.append(title);
+  });
+  await overlay.waitFor({state:'detached'});
+  await inspectReview(context, page, 2);
   await page.evaluate(() => history.pushState({}, '', '/game/live/42?unrated=true'));
   await overlay.waitFor({ state: 'detached' });
   await page.goto(base + '/game/daily/42');
@@ -159,6 +176,7 @@ try {
   const url = sw.url().replace('background.js', '');
   await localTests(url);
   await botTests(url);
+  await friendTests(context, url, pieceHtml, checkArrows);
   assert.deepEqual(errors, []);
 } finally {
   await context.close();

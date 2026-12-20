@@ -11,7 +11,7 @@ export function center(square, flipped) {
   return [file, row].map(index => (flipped ? 7 - index : index) * 100 + 50);
 }
 
-export function drawArrows(host, moves, flipped) {
+export function drawArrows(host, moves, flipped, language = 'pt') {
   host.querySelector('svg[data-cbm]')?.remove();
   if (!moves.length) return;
   const svg = shape('svg', { viewBox: '0 0 800 800', 'data-cbm': '', 'aria-hidden': true });
@@ -36,7 +36,7 @@ export function drawArrows(host, moves, flipped) {
       const label = shape('text', { x: tx, y: ty - 22, 'text-anchor': 'middle',
         'font-size': 30, 'font-weight': 800, fill: color, stroke: '#083243',
         'stroke-width': 5, 'paint-order': 'stroke' });
-      label.textContent = { q: 'D', r: 'T', b: 'B', n: 'C' }[move[4]];
+      label.textContent = language === 'en' ? move[4].toUpperCase() : { q: 'D', r: 'T', b: 'B', n: 'C' }[move[4]];
       group.append(label);
     }
     svg.prepend(group);

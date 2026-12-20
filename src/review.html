@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Revisão da partida · ChessBestMove</title>
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="review.css">
+  <script type="module" src="review.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <g id="base">
+        <path d="M13 34h22l4.5 6Q41 43 38 43H10Q7 43 8.5 40Z"/>
+        <path class="line" d="M13 37h22"/>
+      </g>
+      <symbol id="piece-p" viewBox="0 0 48 48">
+        <path d="M15 36c0-5 4.5-9 4.5-13.5a8 8 0 1 1 9 0C28.5 27 33 31 33 36Z"/>
+        <path class="line" d="M19 24h10"/>
+        <use href="#base"/>
+      </symbol>
+      <symbol id="piece-r" viewBox="0 0 48 48">
+        <path d="M10 7h6v5h5V7h6v5h5V7h6v10l-6 5v7l3 6H13l3-6v-7l-6-5Z"/>
+        <path class="line" d="M11 17h26M16 22h16M16 29h16"/>
+        <use href="#base"/>
+      </symbol>
+      <symbol id="piece-n" viewBox="0 0 48 48">
+        <path d="M12 36c1-8 10-9 10-15l-8 5-2 3-6-4 5-10 6-6V4l6 4 4-4 1 5c9 3 12 13 10 27Z"/>
+        <path class="line" d="M25 12c7 2 10 9 9 19M16 16l2-1m-7 7-.5 1"/>
+        <use href="#base"/>
+      </symbol>
+      <symbol id="piece-b" viewBox="0 0 48 48">
+        <circle cx="24" cy="7" r="3.5"/>
+        <path d="M12 35c0-4 6-5 6-8-11-7 3-16 6-18 3 2 17 11 6 18 0 3 6 4 6 8Z"/>
+        <path class="line" d="m29 13-6 7M18 27h12M16 31h16"/>
+        <use href="#base"/>
+      </symbol>
+      <symbol id="piece-q" viewBox="0 0 48 48">
+        <path d="m7 15 10 8-2-13 7 11 2-14 2 14 7-11-2 13 10-8-7 15 2 5H12l2-5Z"/>
+        <circle cx="7" cy="15" r="2.5"/>
+        <circle cx="15" cy="10" r="2.5"/>
+        <circle cx="24" cy="7" r="2.5"/>
+        <circle cx="33" cy="10" r="2.5"/>
+        <circle cx="41" cy="15" r="2.5"/>
+        <path class="line" d="M14 30q10-3 20 0"/>
+        <use href="#base"/>
+      </symbol>
+      <symbol id="piece-k" viewBox="0 0 48 48">
+        <path d="M24 3v10m-4-6h8" stroke-width="3"/>
+        <path d="M24 28C8 9 40 9 24 28Z"/>
+        <path d="M13 35v-5C-2 16 14 10 24 25 34 10 50 16 35 30v5Z"/>
+        <path class="line" d="M13 30q11-4 22 0"/>
+        <use href="#base"/>
+      </symbol>
+      <symbol id="icon-flip" viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></symbol>
+      <symbol id="icon-prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+      <symbol id="icon-first" viewBox="0 0 24 24"><path d="m18 5-7 7 7 7M6 5v14"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="masthead">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+        <rect width="40" height="40" rx="11" fill="currentColor"/>
+        <path fill="#0b1522" d="M9 28c.5-4.4 4.7-6.5 9.7-10.6l-5 1.1-2.4 2.4-3.6-1.8-.7-3 7.1-7.3L13.5 5l6 3C29 8.3 32 16.4 31 28H9Zm-1 2h24v3H8z"/>
+        <path d="M21 11.5c5 2.1 6.3 6.8 6.3 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+        <circle cx="15.6" cy="13" r="1.4" fill="currentColor"/>
+      </svg>
+      <span>Chess<span>BestMove</span></span>
+    </div>
+    <div class="context"><h1 data-copy="title"></h1></div>
+    <span id="status"></span>
+    <button id="retry" data-copy="retry" hidden></button>
+    <button id="language" type="button" data-label="language">
+      <span lang="pt-BR">PT</span><span lang="en">EN</span>
+    </button>
+    <progress id="progress" data-label="progress" value="0" hidden></progress>
+  </header>
+
+  <section id="empty" class="panel" hidden>
+    <h2 id="empty-title"></h2>
+    <p data-copy="finish"></p>
+    <a href="studio.html" data-copy="studio"></a>
+  </section>
+
+  <main hidden>
+    <section class="replay" data-label="replay">
+      <div class="surface">
+        <div id="board" role="img"></div>
+        <div id="arrows" aria-hidden="true"></div>
+      </div>
+      <nav data-label="replay">
+        <button id="first" data-label="first" aria-keyshortcuts="Home"><svg aria-hidden="true"><use href="#icon-first"/></svg></button>
+        <button id="prev" data-label="prev" aria-keyshortcuts="ArrowLeft"><svg aria-hidden="true"><use href="#icon-prev"/></svg></button>
+        <span id="position"></span>
+        <button id="next" data-label="next" aria-keyshortcuts="ArrowRight"><svg aria-hidden="true"><use href="#icon-prev"/></svg></button>
+        <button id="last" data-label="last" aria-keyshortcuts="End"><svg aria-hidden="true"><use href="#icon-first"/></svg></button>
+        <button id="flip" data-label="flip" aria-keyshortcuts="F"><svg aria-hidden="true"><use href="#icon-flip"/></svg></button>
+      </nav>
+      <div class="panel evaluation">
+        <div class="section-heading">
+          <span data-copy="score"></span>
+          <strong id="score"></strong>
+        </div>
+        <div class="graph">
+          <svg id="chart" viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true">
+            <path id="fill"/>
+            <path id="zero" d="M0 50H600"/>
+            <path id="curve"/>
+            <path id="cursor"/>
+          </svg>
+          <input id="scrub" type="range" min="0" value="0" data-label="seek">
+        </div>
+      </div>
+    </section>
+
+    <aside data-label="report">
+      <section class="panel detail">
+        <div class="section-heading" aria-live="polite">
+          <h2 id="selected"></h2>
+          <span id="category"></span>
+        </div>
+        <div id="views">
+          <button id="played"><span data-copy="played"></span><strong id="move"></strong></button>
+          <button id="alternative"><span data-copy="best"></span><strong id="best"></strong></button>
+          <button id="compare" data-copy="compare"></button>
+        </div>
+        <p id="explanation"></p>
+        <p id="variation"><span data-copy="line"></span><strong id="pv"></strong></p>
+      </section>
+
+      <section class="panel report">
+        <div class="accuracy">
+          <h2 data-copy="accuracy"></h2>
+          <button id="info" aria-expanded="false" aria-controls="formula" data-label="formulaLabel">i</button>
+          <span class="white" id="accuracy-w"></span>
+          <span class="black" id="accuracy-b"></span>
+        </div>
+        <p id="formula" data-copy="formula" hidden></p>
+        <div class="tabs">
+          <button id="summary-tab" data-copy="summary" aria-controls="summary" aria-pressed="true"></button>
+          <button id="history-tab" data-copy="moves" aria-controls="moves" aria-pressed="false"></button>
+        </div>
+        <div class="results">
+          <div id="summary" class="scroll">
+            <table>
+              <thead><tr><th data-copy="category"></th><th data-copy="w"></th><th data-copy="b"></th></tr></thead>
+              <tbody id="counts"></tbody>
+            </table>
+          </div>
+          <div id="moves" class="scroll" hidden>
+            <table>
+              <thead><tr><th>#</th><th data-copy="w"></th><th data-copy="b"></th></tr></thead>
+              <tbody id="history"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </main>
+  <footer data-copy="footer"></footer>
+</body>
+</html>

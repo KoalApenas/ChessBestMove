@@ -4,7 +4,7 @@ import { zipSync } from 'fflate';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 
 const files = {};
-for (const file of ['manifest.json', 'engine.html', 'popup.html', 'popup.css', 'studio.html', 'studio.css']) {
+for (const file of ['manifest.json', 'engine.html', 'popup.html', 'popup.css', 'studio.html', 'studio.css', 'review.html', 'review.css']) {
   files[file] = await readFile('src/' + file);
 }
 const logo = files['popup.html'].toString().match(/<svg class="logo"[^]*?<\/svg>/)[0]
@@ -13,7 +13,7 @@ for (const width of [16, 32, 48, 128]) {
   files['icon' + width + '.png'] = new Resvg(logo, { fitTo: { mode: 'width', value: width } }).render().asPng();
 }
 const scripts = await build({
-  entryPoints: ['background', 'content', 'board-reader', 'engine', 'popup', 'studio'].map(n => 'src/' + n + '.js'),
+  entryPoints: ['background', 'content', 'board-reader', 'engine', 'popup', 'studio', 'review'].map(n => 'src/' + n + '.js'),
   bundle: true, target: 'chrome116', outdir: 'dist', write: false, legalComments: 'inline',
 });
 for (const script of scripts.outputFiles) files[script.path.split(/[\\/]/).pop()] = script.contents;

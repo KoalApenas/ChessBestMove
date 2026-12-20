@@ -1,4 +1,4 @@
-import { allowedSender } from './access.js';
+import { allowedSender, allowRequest } from './access.js';
 import { profiles } from './settings.js';
 import { validGame } from './position.js';
 import { collectLines, onlineBest } from './uci.js';
@@ -33,7 +33,7 @@ async function fetchMove(fen, legal, signal) {
 function analyze(port, { fen, personality, color }) {
   const game = validGame(fen);
   if (!game || game.turn() !== color || !profiles.includes(personality) || game.isGameOver()) {
-    port.postMessage({ moves: [], status: 'Sem posição para analisar', done: true });
+    port.postMessage({ moves: [], status: 'Sem posição para analisar', statusEn: 'No position to analyze', done: true });
     return;
   }
   const key = fen + ':' + personality;
@@ -66,7 +66,9 @@ function analyze(port, { fen, personality, color }) {
       else if (online) status = 'Stockfish.online · profundidade 13';
       else status = 'Stockfish local · profundidade ' + depth;
     }
-    const result = { moves, status, done };
+    const statusEn = !done ? 'Calculating…' : !moves.length ? 'Analysis failed. Toggle hints to retry.'
+      : online ? 'Stockfish.online · depth 13' : 'Local Stockfish · depth ' + depth;
+    const result = { moves, status, statusEn, done };
     port.postMessage(result);
     if (done) {
       if (lines.length && (!standard || online)) {
@@ -123,10 +125,27 @@ function analyze(port, { fen, personality, color }) {
   }
 }
 
+// A one-use approval from the service worker binds the saved friend and
+// settings to one tab's document. A content port alone cannot start a search.
+const approvals = new Map();
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.type !== 'authorize' || sender.id !== chrome.runtime.id || sender.tab ||
+      sender.url !== chrome.runtime.getURL('background.js')) return;
+  const id = crypto.randomUUID();
+  approvals.set(id, message);
+  setTimeout(() => approvals.delete(id), 5000);
+  respond(id);
+});
+
 chrome.runtime.onConnect.addListener(port => {
   if (port.name !== 'analyze' || !allowedSender(port.sender)) return port.disconnect();
   function start(message) {
     port.onMessage.removeListener(start);
+    const approval = approvals.get(message.ticket);
+    approvals.delete(message.ticket);
+    if (!approval || approval.documentId !== port.sender.documentId ||
+        approval.color !== message.color || approval.personality !== message.personality ||
+        !allowRequest(port.sender, approval.proof, approval.proof?.opponent)) return port.disconnect();
     analyze(port, message);
   }
   port.onMessage.addListener(start);

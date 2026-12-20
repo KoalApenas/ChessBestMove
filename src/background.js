@@ -1,4 +1,14 @@
-import { allowedSender } from './access.js';
+import { allowRequest, allowedSender } from './access.js';
+import { openReview } from './review-store.js';
+import { defaults } from './settings.js';
+
+function updateTitle(language) {
+  return chrome.action.setTitle({ title: language === 'en' ? 'ChessBestMove • Training' : 'ChessBestMove • Treino' });
+}
+chrome.storage.local.onChanged.addListener(changes => {
+  if (changes.language) updateTitle(changes.language.newValue);
+});
+chrome.runtime.onStartup.addListener(async () => updateTitle((await chrome.storage.local.get(defaults)).language));
 
 let creating;
 async function prepareEngine() {
@@ -16,8 +26,20 @@ async function prepareEngine() {
   await creating;
 }
 
+async function prepare(sender, proof) {
+  const settings = await chrome.storage.local.get(defaults);
+  if (!settings.enabled || !allowRequest(sender, proof, settings.friend)) return false;
+  await prepareEngine();
+  return chrome.runtime.sendMessage({
+    type: 'authorize', documentId: sender.documentId, proof,
+    color: settings.color, personality: settings.personality,
+  });
+}
+
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (message?.type !== 'prepare' || !allowedSender(sender)) return;
-  prepareEngine().then(() => respond(true), () => respond(false));
+  if (!allowedSender(sender)) return;
+  if (message?.type === 'prepare') prepare(sender, message.proof).then(respond, () => respond(false));
+  else if (message?.type === 'review') openReview(message.game).then(respond, () => respond(false));
+  else return;
   return true;
 });
