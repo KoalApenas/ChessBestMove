@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Treino local · ChessBestMove</title>
+  <link rel="stylesheet" href="studio.css">
+  <script type="module" src="studio.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <g id="base">
+        <path d="M13 34h22l4.5 6Q41 43 38 43H10Q7 43 8.5 40Z"/>
+        <path class="line" d="M13 37h22"/>
+      </g>
+      <symbol id="piece-p" viewBox="0 0 48 48">
+        <path d="M15 36c0-5 4.5-9 4.5-13.5a8 8 0 1 1 9 0C28.5 27 33 31 33 36Z"/>
+        <path class="line" d="M19 24h10"/>
+        <use href="#base"/>
+      </symbol>
+      <symbol id="piece-r" viewBox="0 0 48 48">
+        <path d="M10 7h6v5h5V7h6v5h5V7h6v10l-6 5v7l3 6H13l3-6v-7l-6-5Z"/>
+        <path class="line" d="M11 17h26M16 22h16M16 29h16"/>
+        <use href="#base"/>
+      </symbol>
+      <symbol id="piece-n" viewBox="0 0 48 48">
+        <path d="M12 36c1-8 10-9 10-15l-8 5-2 3-6-4 5-10 6-6V4l6 4 4-4 1 5c9 3 12 13 10 27Z"/>
+        <path class="line" d="M25 12c7 2 10 9 9 19M16 16l2-1m-7 7-.5 1"/>
+        <use href="#base"/>
+      </symbol>
+      <symbol id="piece-b" viewBox="0 0 48 48">
+        <circle cx="24" cy="7" r="3.5"/>
+        <path d="M12 35c0-4 6-5 6-8-11-7 3-16 6-18 3 2 17 11 6 18 0 3 6 4 6 8Z"/>
+        <path class="line" d="m29 13-6 7M18 27h12M16 31h16"/>
+        <use href="#base"/>
+      </symbol>
+      <symbol id="piece-q" viewBox="0 0 48 48">
+        <path d="m7 15 10 8-2-13 7 11 2-14 2 14 7-11-2 13 10-8-7 15 2 5H12l2-5Z"/>
+        <circle cx="7" cy="15" r="2.5"/>
+        <circle cx="15" cy="10" r="2.5"/>
+        <circle cx="24" cy="7" r="2.5"/>
+        <circle cx="33" cy="10" r="2.5"/>
+        <circle cx="41" cy="15" r="2.5"/>
+        <path class="line" d="M14 30q10-3 20 0"/>
+        <use href="#base"/>
+      </symbol>
+      <symbol id="piece-k" viewBox="0 0 48 48">
+        <path d="M24 3v10m-4-6h8" stroke-width="3"/>
+        <path d="M24 28C8 9 40 9 24 28Z"/>
+        <path d="M13 35v-5C-2 16 14 10 24 25 34 10 50 16 35 30v5Z"/>
+        <path class="line" d="M13 30q11-4 22 0"/>
+        <use href="#base"/>
+      </symbol>
+      <symbol id="icon-new" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+      <symbol id="icon-undo" viewBox="0 0 24 24"><path d="m9 5-6 6 6 6M3 11h11q7 0 7 8"/></symbol>
+      <symbol id="icon-flip" viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></symbol>
+      <symbol id="icon-history" viewBox="0 0 24 24">
+        <path d="M3 5v5h5M3 10a9 9 0 1 1 1 7m8-10v5l3 2"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <header class="masthead">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+        <rect width="40" height="40" rx="11" fill="currentColor"/>
+        <path fill="#0b1522" d="M9 28c.5-4.4 4.7-6.5 9.7-10.6l-5 1.1-2.4 2.4-3.6-1.8-.7-3 7.1-7.3L13.5 5l6 3C29 8.3 32 16.4 31 28H9Zm-1 2h24v3H8z"/>
+        <path d="M21 11.5c5 2.1 6.3 6.8 6.3 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
+        <circle cx="15.6" cy="13" r="1.4" fill="currentColor"/>
+      </svg>
+      <span>Chess<span>BestMove</span></span>
+    </div>
+    <div class="context">
+      <h1>Treino local</h1>
+      <span>Dois jogadores no mesmo dispositivo · Sem rating</span>
+    </div>
+    <button id="new" class="primary">
+      <svg aria-hidden="true"><use href="#icon-new"/></svg>Nova partida
+    </button>
+  </header>
+
+  <main>
+    <section class="play" aria-label="Partida">
+      <div class="toolbar">
+        <div class="result" role="status">
+          <span id="turn" class="white"></span>
+          <span id="outcome"></span>
+        </div>
+        <button id="undo" title="Desfazer o último lance" aria-label="Desfazer o último lance" disabled>
+          <svg aria-hidden="true"><use href="#icon-undo"/></svg><span>Desfazer</span>
+        </button>
+        <button id="flip" title="Virar o tabuleiro" aria-label="Virar o tabuleiro">
+          <svg aria-hidden="true"><use href="#icon-flip"/></svg><span>Virar</span>
+        </button>
+      </div>
+      <div class="surface">
+        <div id="board" role="group" aria-label="Tabuleiro de xadrez"></div>
+        <div id="arrows" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <aside aria-label="Controles e lances">
+      <section class="panel coach">
+        <div class="section-heading">
+          <h2 id="coach-label">Dicas do Stockfish</h2>
+          <input id="enabled" type="checkbox" role="switch" aria-labelledby="coach-label">
+        </div>
+        <fieldset>
+          <legend>Mostrar dicas para</legend>
+          <div class="colors">
+            <label><input type="radio" name="color" value="w"><span class="white">Brancas</span></label>
+            <label><input type="radio" name="color" value="b"><span class="black">Pretas</span></label>
+          </div>
+        </fieldset>
+        <div class="personality">
+          <label for="personality">Personalidade</label>
+          <select id="personality" aria-describedby="description">
+            <option value="default">Default</option>
+            <option value="sacrifice">Sacrificador</option>
+            <option value="noob">Noob</option>
+            <option value="tricky">Traiçoeiro</option>
+          </select>
+          <p id="description"></p>
+        </div>
+        <div class="feedback">
+          <p id="status" role="status"></p>
+          <div id="suggestions" hidden>
+            <span id="best"></span><span id="second"></span>
+          </div>
+        </div>
+      </section>
+      <section class="panel history">
+        <div class="section-heading">
+          <svg aria-hidden="true"><use href="#icon-history"/></svg>
+          <h2>Lances</h2>
+        </div>
+        <div class="log">
+          <div class="scroll">
+            <table aria-label="Histórico de lances">
+              <thead><tr><th>#</th><th>Brancas</th><th>Pretas</th></tr></thead>
+              <tbody id="history"></tbody>
+            </table>
+            <p id="empty">Mova uma peça para começar.</p>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </main>
+  <footer>Só o modo Default com dicas ativas envia a posição ao Stockfish.online. Feito pelo Codex (IA). Pode conter erros.</footer>
+
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <h2 id="confirm-title">Começar uma nova partida?</h2>
+    <p>Você perderá os lances da partida atual.</p>
+    <form method="dialog">
+      <button autofocus value="cancel">Cancelar</button>
+      <button class="primary" value="start">Nova partida</button>
+    </form>
+  </dialog>
+  <dialog id="promotion" aria-labelledby="promotion-title">
+    <h2 id="promotion-title">Promover peão</h2>
+    <div id="choices"></div>
+    <form method="dialog"><button>Cancelar</button></form>
+  </dialog>
+</body>
+</html>

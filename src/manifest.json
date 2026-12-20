@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "ChessBestMove",
+  "version": "1.0.0",
+  "minimum_chrome_version": "116",
+  "description": "Treine xadrez com duas sugestões do Stockfish e quatro estilos. Apenas bots do Chess.com ou tabuleiro local.",
+  "icons": {
+    "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png"
+  },
+  "action": {
+    "default_title": "ChessBestMove • Treino",
+    "default_popup": "popup.html"
+  },
+  "permissions": ["storage", "offscreen"],
+  "host_permissions": ["https://stockfish.online/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.chess.com/play/computer*", "https://www.chess.com/*/play/computer*"],
+      "js": ["board-reader.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.chess.com/play/computer*", "https://www.chess.com/*/play/computer*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self' https://stockfish.online"
+  }
+}

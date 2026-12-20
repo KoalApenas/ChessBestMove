@@ -1,0 +1,108 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b1522;
+  --panel: #132233;
+  --line: #27394c;
+  --mint: #53edbf;
+  --muted: #aabdcf;
+  background: var(--bg);
+  color: #f6faff;
+  font: 14px/1.3 "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { width: 372px; margin: 0; padding: 18px; }
+h1, p, fieldset, legend { margin: 0; padding: 0; border: 0; }
+header, a, label { display: flex; align-items: center; gap: 8px; }
+header { padding-bottom: 15px; border-bottom: 1px solid var(--line); }
+h1 { font-size: 19px; letter-spacing: -.6px; }
+h1 span, .logo { color: var(--mint); }
+.logo { width: 37px; height: 37px; }
+svg:not(.logo) {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+label { cursor: pointer; position: relative; font-weight: 600; }
+input { position: absolute; margin: 0; opacity: 0; width: 1px; height: 1px; }
+label:has(:focus-visible), a:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.switch { margin-left: auto; color: var(--muted); font-size: 12px; border-radius: 8px; }
+.track {
+  display: flex;
+  padding: 3px;
+  width: 39px;
+  border-radius: 16px;
+  background: #506174;
+}
+.track::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+}
+.switch:has(:checked) { color: var(--mint); }
+input:checked ~ .track { background: var(--mint); }
+input:checked ~ .track::before { transform: translateX(17px); background: var(--bg); }
+
+main { display: grid; gap: 16px; margin: 15px 0 13px; }
+legend {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.3px;
+  margin-bottom: 8px;
+}
+.colors, nav, .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.legend { margin: -4px 0 -3px; font-size: 12px; color: var(--muted); }
+.legend span { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.legend svg:not(.logo) { color: var(--mint); width: 15px; height: 15px; stroke-width: 3; }
+.legend span + span svg { color: #15cfff; opacity: .6; }
+.colors label, a { justify-content: center; min-height: 40px; }
+fieldset label, a {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+fieldset label:hover, a:hover { background: #1a2c40; border-color: #455d76; }
+fieldset label:has(:checked) {
+  background: #10312f;
+  border-color: var(--mint);
+  color: var(--mint);
+}
+.colors svg.white { fill: white; stroke: white; }
+.colors svg.black { fill: #02080f; stroke: #c1d0de; }
+.profiles { display: grid; gap: 6px; }
+.profiles label { min-height: 53px; gap: 12px; padding: 8px 13px; }
+.profiles label::after {
+  content: "";
+  margin-left: auto;
+  border-radius: 50%;
+  border: 1.5px solid #6e8499;
+  width: 13px;
+  height: 13px;
+}
+.profiles label:has(:checked)::after {
+  border-color: var(--mint);
+  background: var(--mint);
+  box-shadow: inset 0 0 0 3px #10312f;
+}
+.profiles label:not(:has(:checked)) svg { color: var(--muted); }
+small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; margin-top: 1px; }
+a { color: inherit; text-decoration: none; font-weight: 600; }
+a.primary { background: var(--mint); border-color: var(--mint); color: var(--bg); }
+a.primary:hover { background: #8fffdc; }
+nav a svg:not(.logo) { width: 17px; height: 17px; stroke-width: 2; }
+footer { color: var(--muted); font-size: 11.5px; line-height: 1.42; }
+footer p + p { margin-top: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  a, label, .track, .track::before {
+    transition: transform .15s, background-color .15s, border-color .15s, color .15s;
+  }
+}

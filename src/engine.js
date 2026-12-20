@@ -1,0 +1,133 @@
+import { allowedSender } from './access.js';
+import { profiles } from './settings.js';
+import { validGame } from './position.js';
+import { collectLines, onlineBest } from './uci.js';
+import { rankMoves } from './rank.js';
+
+const cache = new Map();
+const enginePath = 'stockfish-18-lite-single.js';
+let spare, expire;
+
+function release(worker) {
+  worker.onmessage = null;
+  worker.onerror = null;
+  clearTimeout(expire);
+  spare?.terminate();
+  spare = worker;
+  expire = setTimeout(() => {
+    spare.terminate();
+    spare = null;
+  }, 60000);
+}
+
+async function fetchMove(fen, legal, signal) {
+  const url = new URL('https://stockfish.online/api/s/v2.php');
+  url.searchParams.set('fen', fen);
+  url.searchParams.set('depth', '13');
+  const response = await fetch(url, {
+    signal, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+  });
+  return response.ok ? onlineBest(await response.json(), legal) : null;
+}
+
+function analyze(port, { fen, personality, color }) {
+  const game = validGame(fen);
+  if (!game || game.turn() !== color || !profiles.includes(personality) || game.isGameOver()) {
+    port.postMessage({ moves: [], status: 'Sem posição para analisar', done: true });
+    return;
+  }
+  const key = fen + ':' + personality;
+  if (cache.has(key)) return port.postMessage(cache.get(key));
+
+  const legal = new Set(game.moves({ verbose: true }).map(move => move.lan));
+  const standard = personality === 'default';
+  const count = standard ? Math.min(2, legal.size) : legal.size;
+  const controller = new AbortController();
+  let stopped = false, localDone = false, remoteDone = !standard;
+  let lines = [], online = null, worker, timer, timeout;
+  function cancel() {
+    stopped = true;
+    controller.abort();
+    clearTimeout(timeout);
+    clearTimeout(timer);
+    worker?.terminate();
+  }
+  port.onDisconnect.addListener(cancel);
+
+  function report() {
+    if (stopped) return;
+    const done = localDone && remoteDone;
+    const moves = rankMoves(fen, lines, personality, online);
+    if (!done && !moves.length) return;
+    const depth = lines[0]?.depth;
+    let status = 'Calculando…';
+    if (done) {
+      if (!moves.length) status = 'Falha na análise. Reative as sugestões.';
+      else if (online) status = 'Stockfish.online · profundidade 13';
+      else status = 'Stockfish local · profundidade ' + depth;
+    }
+    const result = { moves, status, done };
+    port.postMessage(result);
+    if (done) {
+      if (lines.length && (!standard || online)) {
+        if (cache.size >= 64) cache.delete(cache.keys().next().value);
+        cache.set(key, result);
+      }
+      cancel();
+    }
+  }
+
+  // The REST service provides one root move. Use it for Default, and
+  // compare all legal moves locally for styles that require a ranking.
+  if (standard) {
+    timeout = setTimeout(() => controller.abort(), 3000);
+    fetchMove(fen, legal, controller.signal).then(move => { online = move; })
+      .catch(() => { /* Local analysis stays available offline. */ })
+      .finally(() => {
+        clearTimeout(timeout);
+        remoteDone = true;
+        report();
+      });
+  }
+
+  function finish(reusable) {
+    if (localDone || stopped) return;
+    localDone = true;
+    clearTimeout(timer);
+    if (reusable) release(worker);
+    else worker?.terminate();
+    worker = null;
+    report();
+  }
+
+  try {
+    clearTimeout(expire);
+    worker = spare || new Worker(enginePath);
+    spare = null;
+    const consume = collectLines(count, batch => {
+      lines = batch;
+      if (lines[0].depth >= (standard ? 5 : 3)) report();
+    });
+    timer = setTimeout(() => finish(false), 5000);
+    worker.onerror = () => finish(false);
+    worker.onmessage = ({ data }) => {
+      if (typeof data !== 'string') return;
+      if (data.startsWith('bestmove ')) finish(true);
+      else consume(data);
+    };
+    worker.postMessage('setoption name MultiPV value ' + count);
+    worker.postMessage('position fen ' + game.fen());
+    worker.postMessage(standard ? 'go depth 14 movetime 850' : 'go depth 11 movetime 1200');
+  } catch {
+    finish(false);
+  }
+}
+
+chrome.runtime.onConnect.addListener(port => {
+  if (port.name !== 'analyze' || !allowedSender(port.sender)) return port.disconnect();
+  function start(message) {
+    port.onMessage.removeListener(start);
+    analyze(port, message);
+  }
+  port.onMessage.addListener(start);
+});
