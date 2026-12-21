@@ -1,6 +1,3 @@
-// Positive list. A query parameter, text on the page or a user's setting
-// can never grant access to /game/live, /game/daily or matchmaking.
-// Human games need explicit opt-in AND game-specific unrated evidence.
 export function gameRoute(url) {
   try {
     const { origin, pathname } = new URL(url);
@@ -23,25 +20,21 @@ export function boardSelector(route) {
   if (!route) return '';
   if (route.kind === 'bot') return 'wc-chess-board#board-play-computer';
   if (route.kind === 'computer') return 'wc-chess-board#board-single, wc-chess-board#board-play-computer';
-  return 'wc-chess-board#board-single, wc-chess-board#board-' + route.kind;
+  return 'wc-chess-board#board-single, wc-chess-board#board-' + route.kind +
+    ', #board-layout-chessboard wc-chess-board';
 }
 
-// Read only the variant row in the game's Info panel. Never search chat,
-// user names, URL parameters, notices, or unrelated game cards for "unrated".
-export function parseRating(text) {
-  const row = text.normalize('NFD').replace(/\p{Diacritic}/gu, '')
-    .toLowerCase().replace(/\s+/g, ' ').trim();
-  const label = /^(?:(?:variant|variante|variacao|modalidade|tipo de jogo)\s*:\s*)?(?:standard|padrao|normal|xadrez(?: padrao)?|classico)\s*\(([^()]+)\)$/.exec(row)?.[1];
-  if (!label) return null;
-  if (/^(unrated|sem (?:rating|classificacao|pontuacao)|nao (?:ranquead[oa]|classificad[oa]|valendo rating|avaliad[oa])|casual|amistos[oa])$/.test(label.trim())) return false;
-  return true; // Unknown status on a recognized variant row also blocks hints.
+// Match the document and the game across SPA navigation. A board may mount
+// before its game ID is available, but a conflicting ID belongs to another game.
+export function matchesGame(route, board) {
+  return !!route && !!board && (route.kind === 'bot' ||
+    !board.dataset.gameId || board.dataset.gameId === route.id);
 }
 
-export function canCoach(route, proof, unrated) {
-  if (!route || !proof || proof.key !== route.key) return false;
-  if (route.kind === 'bot') return proof.kind === 'bot';
-  return ['live','daily'].includes(route.kind) && proof.kind === 'unrated' &&
-    proof.rated === false && unrated === true;
+export function canCoach(route, humanConfirmed, target = route) {
+  if (!route || !target || target.key !== route.key || target.kind !== route.kind) return false;
+  if (route.kind === 'bot') return true;
+  return (route.kind === 'live' || route.kind === 'daily') && humanConfirmed === true;
 }
 
 export function allowedSender(sender) {
@@ -52,8 +45,8 @@ export function allowedSender(sender) {
   return sender.url?.startsWith('https://www.chess.com/') && !!gameRoute(sender.tab?.url ?? sender.url);
 }
 
-export function allowRequest(sender, proof, unrated) {
-  if (!allowedSender(sender)) return false;
-  if (sender.url === chrome.runtime.getURL('studio.html')) return proof?.kind === 'studio';
-  return canCoach(gameRoute(sender.tab?.url ?? sender.url), proof, unrated);
+export function allowRequest(sender, target, humanConfirmed) {
+  if (!target || !allowedSender(sender)) return false;
+  if (sender.url === chrome.runtime.getURL('studio.html')) return target?.kind === 'studio';
+  return canCoach(gameRoute(sender.tab?.url ?? sender.url), humanConfirmed, target);
 }

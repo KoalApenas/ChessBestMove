@@ -2,9 +2,9 @@ import { watchSettings, setSettings } from './settings.js';
 import { canCoach, gameRoute } from './access.js';
 
 export function connectCoach(render, stillEligible = () => true) {
-  let settings, position = null, proof, previousMove, active, generation = 0;
+  let settings, position = null, target, previousMove, active, generation = 0;
   const studio = location.href === chrome.runtime.getURL('studio.html');
-  const allowed = () => studio || (canCoach(gameRoute(location.href), proof, settings.unrated) && stillEligible(proof));
+  const allowed = () => studio || (canCoach(gameRoute(location.href), settings.humanConfirmed, target) && stillEligible(target));
   const show = (pt, en, moves = []) => render({ settings, moves, status: settings.language === 'en' ? en : pt });
 
   async function update() {
@@ -21,7 +21,7 @@ export function connectCoach(render, stillEligible = () => true) {
       if (generation === request) show('Motor indisponível. Reative as sugestões.', 'Engine unavailable. Toggle hints to retry.');
     };
     try {
-      const ready = await chrome.runtime.sendMessage({ type: 'prepare', proof });
+      const ready = await chrome.runtime.sendMessage({ type: 'prepare', target });
       if (generation !== request || !allowed()) return;
       if (!ready) return failed();
       const port = chrome.runtime.connect({ name: 'analyze' });
@@ -51,11 +51,11 @@ export function connectCoach(render, stillEligible = () => true) {
   return {
     setSettings,
     setPosition(fen, details = studio ? { kind: 'studio' } : null, lastMove) {
-      if (position === fen && previousMove === lastMove && proof?.key === details?.key &&
-          proof?.opponent === details?.opponent && proof?.player === details?.player) return;
+      if (position === fen && previousMove === lastMove && target?.key === details?.key &&
+          target?.kind === details?.kind) return;
       position = fen;
       previousMove = lastMove;
-      proof = details;
+      target = details;
       update();
     },
   };

@@ -125,7 +125,7 @@ function analyze(port, { fen, personality, color, previousMove }) {
   }
 }
 
-// A one-use approval from the service worker binds the game evidence and
+// A one-use approval from the service worker binds the game and
 // settings to one tab's document. A content port alone cannot start a search.
 const approvals = new Map();
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
@@ -145,7 +145,7 @@ chrome.runtime.onConnect.addListener(port => {
     approvals.delete(message.ticket);
     if (!approval || approval.documentId !== port.sender.documentId ||
         approval.color !== message.color || approval.personality !== message.personality ||
-        !allowRequest(port.sender, approval.proof, approval.unrated)) return port.disconnect();
+        !allowRequest(port.sender, approval.target, approval.humanConfirmed)) return port.disconnect();
     analyze(port, message);
   }
   port.onMessage.addListener(start);

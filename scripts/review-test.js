@@ -134,105 +134,169 @@ export async function inspectReview(context, page, count, { viewer, players, ela
   await review.close();
 }
 
-export async function unratedTests(context, url, pieceHtml, checkArrows) {
+async function openConfirmation(popup, english = false) {
+  const body = popup.locator('body');
+  const { width, height } = await body.boundingBox();
+  assert.ok(height <= 600);
+  await popup.setViewportSize({ width: Math.ceil(width), height: Math.ceil(height) });
+  assert.match(await popup.innerText('#warning'), /ban/i);
+  await popup.locator('label:has(#human)').click();
+  const dialog = popup.locator('#human-dialog');
+  await dialog.waitFor();
+  assert.equal(await popup.isChecked('#human'), false);
+  assert.equal(await popup.locator('#cancel-human:focus').count(), 1);
+  assert.equal(await popup.innerText('#confirm-human'), english ? 'Confirm' : 'Confirmar');
+  const warning = await dialog.innerText();
+  for (const pattern of english ? [/ban/i, /friends/i, /consent/i, /no rating filter/i, /all tabs/i]
+    : [/ban/i, /amigos/i, /consentimento/i, /sem filtro de rating/i, /todas as abas/i]) {
+    assert.match(warning, pattern);
+  }
+  const bounds = await dialog.boundingBox();
+  assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= Math.ceil(height));
+  assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= Math.ceil(width));
+  if (!english) await body.screenshot({ path: 'artifacts/confirmacao.png', animations: 'disabled' });
+}
+
+async function noHints(page) {
+  const arrows = page.locator('#chessbestmove-overlay');
+  await arrows.waitFor({state:'detached'});
+  await page.waitForTimeout(560); // Include the next periodic board check.
+  assert.equal(await arrows.count(), 0);
+  assert.equal(await page.locator('#chessbestmove-review').count(), 0);
+}
+
+export async function humanTests(context, url, pieceHtml, checkArrows) {
   const popup = await context.newPage();
   await popup.goto(url + 'popup.html');
-  await popup.locator('#enabled:checked').waitFor({ state: 'attached' });
-  assert.equal(await popup.isChecked('#unrated'), false);
+  // An old opt-in only covered verified unrated games. It cannot grant
+  // the broader permission introduced by the new confirmation dialog.
+  await popup.evaluate(() => chrome.storage.local.set({ unrated:true }));
+  await popup.reload();
+  await popup.locator('#enabled:checked').waitFor({ state:'attached' });
+  const dialog = popup.locator('#human-dialog');
+  const human = popup.locator('#human');
+  assert.equal(await human.isChecked(), false);
   assert.equal(await popup.getByRole('switch').count(), 2);
-  assert.equal(await popup.locator('dialog, input[type=text]').count(), 0);
-  await popup.getByText(/pode perder a conta/).waitFor();
-  await popup.getByText(/Partidas com rating ou sem confirmação/).waitFor();
-  assert.ok((await popup.locator('body').boundingBox()).height <= 600);
-  await popup.click('#language');
-  await popup.getByText(/risk losing your account/).waitFor();
-  await popup.getByText(/unknown rating status stay blocked/).waitFor();
-  assert.ok((await popup.locator('body').boundingBox()).height <= 600);
+  assert.equal(await dialog.isVisible(), false);
+
+  // Both tabs use only local HTML. The live game has neither names nor
+  // an Info panel. The daily game supplies explicit rating metadata.
   const game = new Chess();
   const page = await context.newPage();
+  const live = await context.newPage();
   const base = 'https://www.chess.com';
-  const arrows = page.locator('#chessbestmove-overlay');
   const prompt = page.locator('#chessbestmove-review');
   const info = page.locator('.game-info-tab-component');
-  const board = page.locator('#board-single');
-  const infoRow = '<div>Variant: Standard (Unrated)</div>';
   const players = { w: 'VentoNorte', b: 'MarAzul' };
+  const boardHtml = '<wc-chess-board class="flipped" id="board-single" style="display:block;width:528px;height:528px">' +
+    pieceHtml(game) + '</wc-chess-board>';
+  await live.route('**/*', route => route.fulfill({
+    contentType: 'text/html',
+    body: '<!doctype html><div id="board-layout-chessboard">' + boardHtml + '</div><wc-simple-move-list></wc-simple-move-list>',
+  }));
   await page.route('**/*', route => route.fulfill({
     contentType: 'text/html',
     body: '<!doctype html><title>Fixture</title>' +
       '<div id="board-layout-player-top"><div class="cc-user-username-component">' + players.w +
-        '</div><div class="clock-component clock-white">8:55</div></div>' +
-      '<wc-chess-board class="flipped" id="board-single" style="display:block;width:528px;height:528px">' +
-        pieceHtml(game) + '</wc-chess-board>' +
+        '</div><div class="clock-component clock-white">8:55</div></div>' + boardHtml +
       '<div id="board-layout-player-bottom"><div class="cc-user-username-component">' + players.b +
         '</div><div class="clock-component clock-black">9:50</div></div>' +
-      '<div id="board-layout-sidebar"><div class="game-info-tab-component"></div>' +
-      '<div id="chat">Variant: Standard (Unrated)</div></div>',
+      '<div id="board-layout-sidebar"><div class="game-info-tab-component"><div>Variant: Standard (Unrated)</div></div></div>',
   }));
-  async function noHints() {
-    await arrows.waitFor({state:'detached'});
-    await page.waitForTimeout(560);
-    assert.equal(await arrows.count(),0);
-    assert.equal(await prompt.count(),0);
-  }
-  await page.goto(base + '/game/live/123?unrated=1');
-  await noHints();
-  await info.evaluate((el, html) => { el.innerHTML = html; }, infoRow);
-  await noHints(); // Valid unrated evidence alone cannot enable hints.
-  await info.evaluate(el => { el.replaceChildren(); });
-  await popup.getByRole('switch', { name: /Unrated only/ }).click();
-  await popup.reload();
-  await popup.locator('#unrated:checked').waitFor({ state: 'attached' });
-  await popup.click('#language');
-  await popup.getByText(/Só sem rating/).waitFor();
-  await noHints(); // The query parameter and chat text cannot substitute for Info.
-  await info.evaluate((el, html) => { el.innerHTML = html + '<div>Standard (Rated)</div>'; }, infoRow);
-  await noHints();
-  await info.evaluate(el => { el.innerHTML = '<div>Variant: Standard (Rated)</div>'; });
-  await noHints();
-  await info.evaluate((el, html) => { el.innerHTML = html; }, infoRow);
-  await checkArrows(page,game);
-  await board.evaluate(node => { node.dataset.rated = 'true'; });
-  await noHints();
-  await board.evaluate(node => { delete node.dataset.rated; });
-  await checkArrows(page, game);
-  await info.evaluate(el => el.remove());
-  game.move('e4');
-  await board.evaluate((node, pieces) => { node.innerHTML = pieces; }, pieceHtml(game));
-  await noHints();
-  game.move('c5');
-  await board.evaluate((node, pieces) => { node.innerHTML = pieces; }, pieceHtml(game));
-  await checkArrows(page,game);
-  const opponent = page.locator('#board-layout-player-top .cc-user-username-component');
-  await opponent.evaluate(node => { node.textContent = 'AnotherPlayer'; });
-  await noHints();
-  await opponent.evaluate((node, name) => { node.textContent = name; }, players.w);
-  await noHints();
-  await opponent.evaluate(node => { node.textContent = 'AnotherPlayer'; });
-  await page.locator('#board-layout-sidebar').evaluate(el => {
-    el.insertAdjacentHTML('afterbegin','<div class="game-info-tab-component"><div>Variante: Padrão (Sem rating)</div></div>');
-  });
-  await checkArrows(page, game);
-  await popup.click('#unrated');
-  await noHints();
-  assert.equal(await popup.isChecked('#enabled'), true);
-  await popup.click('#unrated');
-  await checkArrows(page, game);
-  await page.evaluate(() => history.pushState({}, '', '/game/live/124'));
-  await noHints();
-  await info.evaluate(el => {
-    el.outerHTML = '<div class="game-info-tab-component"><div>Variant: Standard (Rated)</div></div>';
-  });
-  await noHints();
-  game.reset();
-  await page.goto(base + '/play/online');
-  await page.evaluate(() => history.pushState({}, '', '/pt-BR/game/live/125'));
-  await info.evaluate((el, html) => { el.innerHTML = html; }, infoRow);
-  await checkArrows(page,game);
+  await live.goto(base + '/game/live/123');
   await page.goto(base + '/game/daily/456');
+  const neither = () => Promise.all([noHints(live), noHints(page)]);
+  const both = () => Promise.all([checkArrows(live, game), checkArrows(page, game)]);
+  await neither();
+
+  await popup.click('#language');
+  await popup.locator('html[lang=en]').waitFor({state:'attached'});
+  await openConfirmation(popup, true);
+  await neither();
+  await popup.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await human.isChecked(), false);
+  await neither();
+  await popup.click('#language');
+  await popup.locator('html[lang="pt-BR"]').waitFor({state:'attached'});
+  await openConfirmation(popup);
+  await popup.click('#cancel-human');
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await human.isChecked(), false);
+  await neither();
+
+  await page.locator('#board-single').evaluate(board => { board.dataset.rated = 'true'; });
   await info.evaluate(el => { el.innerHTML = '<div>Variant: Standard (Rated)</div>'; });
-  await noHints();
-  await popup.click('#unrated');
+  await popup.click('.switch');
+  await popup.locator('#enabled:not(:checked)').waitFor({state:'attached'});
+  await openConfirmation(popup);
+  assert.equal(await popup.isChecked('#enabled'), false);
+  await neither();
+  await popup.click('#confirm-human');
+  await dialog.waitFor({state:'hidden'});
+  await both();
+  await popup.reload();
+  await popup.locator('#human:checked').waitFor({ state:'attached' });
+  assert.equal(await popup.isChecked('#enabled'), true);
+
+  // A newly opened unrated game also works, with no manual Info step.
+  await page.goto(base + '/game/daily/457');
+  await checkArrows(page, game);
+  await popup.locator('label:has(#human)').click();
+  await neither();
+  assert.equal(await popup.isChecked('#enabled'), true);
+  assert.equal(await human.isChecked(), false);
+  assert.equal(await dialog.isVisible(), false);
+  await popup.locator('label:has(#human)').click();
+  await popup.click('#confirm-human');
+  await both();
+
+  // A different board ID inside the board region and a placement-only
+  // FEN are usable when the legal history confirms the position.
+  const board = live.locator('wc-chess-board');
+  const line = new Chess();
+  for (const san of ['e4', 'c5']) {
+    line.move(san);
+    await board.evaluate((node, { pieces, placement, san }) => {
+      node.id = 'board-custom';
+      node.game = { getFEN: () => placement };
+      node.innerHTML = pieces;
+      const ply = document.createElement('div');
+      ply.className = 'main-line-ply';
+      ply.textContent = san;
+      document.querySelector('wc-simple-move-list').append(ply);
+    }, { pieces:pieceHtml(line), placement:line.fen().split(' ')[0], san });
+    if (line.turn() === 'b') await noHints(live);
+    else await checkArrows(live, line);
+  }
+
+  // Reusing a board in SPA navigation must never mix up game identities.
+  await board.evaluate(node => { node.dataset.gameId = '123'; });
+  await live.evaluate(() => history.pushState({}, '', '/game/live/124'));
+  await noHints(live);
+  await board.evaluate(node => { node.dataset.gameId = '124'; });
+  await checkArrows(live, line);
+  await live.evaluate(() => history.pushState({}, '', '/play/online'));
+  await noHints(live);
+  await board.evaluate(node => { delete node.dataset.gameId; });
+  await live.evaluate(() => history.pushState({}, '', '/pt-BR/game/live/125'));
+  await checkArrows(live, line);
+  await live.evaluate(() => {
+    document.body.insertAdjacentHTML('beforeend', '<div class="game-over-modal-title-component">Game over</div>');
+  });
+  await live.locator('#chessbestmove-review').waitFor();
+  await live.locator('#chessbestmove-overlay').waitFor({state:'detached'});
+  await live.close();
+
+  await checkArrows(page, game);
+  await popup.click('.switch');
+  await noHints(page);
+  assert.equal(await human.isChecked(), false);
+  assert.equal(await popup.isChecked('#enabled'), false);
+  await popup.click('.switch');
+  await noHints(page);
+  assert.equal(await popup.isChecked('#enabled'), true);
+  assert.equal(await human.isChecked(), false);
   await popup.click('.switch');
 
   // The clocks above show the present time, never historical ply times.
@@ -249,7 +313,7 @@ export async function unratedTests(context, url, pieceHtml, checkArrows) {
     document.querySelector('.game-info-tab-component').outerHTML =
       '<wc-simple-move-list class="move-list">' + moves + '</wc-simple-move-list>';
   }, { pieces: pieceHtml(game), moves: opening + row('g4', null, '3.7s') });
-  await noHints();
+  await noHints(page);
   game.move('Qh4#');
   await page.evaluate(({ pieces, moves }) => {
     document.querySelector('#board-single').innerHTML = pieces;
@@ -291,5 +355,5 @@ export async function unratedTests(context, url, pieceHtml, checkArrows) {
   });
   await page.close();
   await popup.close();
-  console.log('Unrated opt-in, rating checks, new opponents, SPA, review, timing, playback and languages passed.');
+  console.log('Confirmation, cancellation, cross-tab controls, live and daily boards, SPA and review passed.');
 }

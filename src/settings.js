@@ -1,4 +1,4 @@
-export const defaults = { enabled: false, color: 'w', personality: 'default', language: 'pt', unrated: false };
+export const defaults = { enabled: false, color: 'w', personality: 'default', language: 'pt', humanConfirmed: false };
 export const profiles = ['default', 'sacrifice', 'noob', 'tricky'];
 
 function normalize(raw) {
@@ -7,7 +7,7 @@ function normalize(raw) {
     color: raw.color === 'b' ? 'b' : 'w',
     personality: profiles.includes(raw.personality) ? raw.personality : 'default',
     language: raw.language === 'en' ? 'en' : 'pt',
-    unrated: raw.unrated === true,
+    humanConfirmed: raw.humanConfirmed === true,
   };
 }
 
@@ -23,6 +23,9 @@ export function watchSettings(callback) {
 }
 
 export function setSettings(changes) {
+  // Switching the master control off revokes consent in the same write.
+  // Only the explicit confirmation action can enable both settings together.
+  if (changes.enabled === false) changes = { ...changes, humanConfirmed: false };
   const values = normalize(changes);
   return chrome.storage.local.set(Object.fromEntries(
     Object.entries(values).filter(([key]) => Object.hasOwn(changes, key))

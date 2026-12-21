@@ -1,6 +1,6 @@
-import { boardSelector, gameRoute, canCoach } from './access.js';
-import { placementFromClasses, validGame } from './position.js';
-import { GameHistory, historyPlies, historyMoves, opponentProof, resultVisible, replayMoves } from './game-data.js';
+import { boardSelector, gameRoute, canCoach, matchesGame } from './access.js';
+import { placementFromClasses, resolveBoardFen } from './position.js';
+import { GameHistory, historyPlies, historyMoves, resultVisible, replayMoves } from './game-data.js';
 import { readSeat, reviewSeats, viewerColor, captureTimes } from './review-data.js';
 import { connectCoach } from './coach.js';
 import { drawArrows } from './arrows.js';
@@ -12,6 +12,7 @@ start();
 function mainBoard(route) {
   if (!route) return null;
   const boards = [...document.querySelectorAll(boardSelector(route))].filter(node => {
+    if (!matchesGame(route, node)) return false;
     const rect = node.getBoundingClientRect();
     return rect.width >= 160 && Math.abs(rect.width - rect.height) < 5 &&
       getComputedStyle(node).visibility === 'visible';
@@ -29,7 +30,7 @@ function siteFen(board) {
 }
 
 function start() {
-  let board, route, history, proof, seen, flipped, frame, preferences, showing = [];
+  let board, route, history, seen, flipped, frame, preferences, showing = [];
   let finished = false, review = null, seats;
   const overlay = document.createElement('div');
   overlay.id = 'chessbestmove-overlay';
@@ -45,9 +46,7 @@ function start() {
   function live(details) {
     const current = gameRoute(location.href);
     if (!current || !board?.isConnected || finished || route?.key !== current.key) return false;
-    const fresh = opponentProof(current, board, proof);
-    return !!fresh && fresh.key === details?.key && fresh.opponent === details?.opponent &&
-      fresh.player === details?.player && !resultVisible();
+    return matchesGame(current, board) && canCoach(current, preferences?.humanConfirmed, details) && !resultVisible();
   }
 
   function align() {
@@ -60,7 +59,7 @@ function start() {
   }
 
   function paint() {
-    if (!showing.length || !preferences?.enabled || !board || !live(proof)) return overlay.remove();
+    if (!showing.length || !preferences?.enabled || !board || !live(route)) return overlay.remove();
     drawArrows(shadow, showing, flipped, preferences.language);
     align();
   }
@@ -74,7 +73,7 @@ function start() {
   }
 
   function reset() {
-    proof = seen = review = null;
+    seen = review = null;
     seats = undefined;
     finished = false;
     history = new GameHistory();
@@ -95,7 +94,7 @@ function start() {
       reset();
       if (board) {
         mutations.observe(board, { subtree: true, childList: true, attributes: true,
-          attributeFilter: ['id', 'class', 'fen', 'data-fen', 'orientation', 'flipped', 'data-game-id', 'data-rated'] });
+          attributeFilter: ['id', 'class', 'fen', 'data-fen', 'orientation', 'flipped', 'data-game-id'] });
         for (const region of document.querySelectorAll('#board-layout-sidebar, #board-layout-player-top, #board-layout-player-bottom, #board-layout-chessboard')) {
           mutations.observe(region, { subtree: true, childList: true, characterData: true });
         }
@@ -115,13 +114,12 @@ function start() {
     const placement = placementFromClasses(nodes.map(piece => piece.getAttribute('class') || ''));
     const plies = historyPlies();
     const moves = historyMoves(plies);
-    if (finished && route.kind === 'bot' && !ended && !moves.length && placement === DEFAULT_POSITION.split(' ')[0]) reset();
+    if (finished && !ended && !moves.length && placement === DEFAULT_POSITION.split(' ')[0]) reset();
     const top = readSeat('top'), bottom = readSeat('bottom');
     seats = reviewSeats(top, bottom, flipped, seats);
-    proof = opponentProof(route, board, proof, top, bottom);
-    const eligible = preferences.enabled && canCoach(route, proof, preferences.unrated);
+    const eligible = preferences.enabled && canCoach(route, preferences.humanConfirmed);
     const raw = eligible && !ended ? siteFen(board) : null;
-    const signature = JSON.stringify([raw, placement, nodes.length, moves, eligible, ended, proof?.opponent, proof?.player]);
+    const signature = JSON.stringify([raw, placement, nodes.length, moves, eligible, ended]);
     if (seen === signature) return align();
     const record = history.capture(placement, moves);
 
@@ -140,16 +138,10 @@ function start() {
       return;
     }
 
-    let fen = null;
-    if (eligible && raw && placement) {
-      const game = validGame(raw);
-      if (game && raw.split(' ')[0] === placement) fen = game.fen();
-    } else if (eligible && placement) {
-      fen = record?.fen ?? null;
-    }
+    const fen = eligible ? resolveBoardFen(placement, raw, record?.fen) : null;
     // While pieces are animating or the move list lags, suspend and retry.
     seen = signature;
-    coach.setPosition(fen, fen ? proof : null, fen ? record?.moves.at(-1) : undefined);
+    coach.setPosition(fen, fen ? route : null, fen ? record?.moves.at(-1) : undefined);
     if (record && plies.length) captureTimes(record, plies);
   }
 

@@ -1,36 +1,64 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess, DEFAULT_POSITION } from 'chess.js';
-import { gameRoute, canCoach, parseRating } from '../src/access.js';
-import { defaults } from '../src/settings.js';
+import { gameRoute, canCoach, matchesGame, allowRequest } from '../src/access.js';
+import { resolveBoardFen } from '../src/position.js';
+import { defaults, setSettings } from '../src/settings.js';
 import { reviewSeats, durationMs, captureTimes } from '../src/review-data.js';
-import { replayMoves, GameHistory, opponentProof } from '../src/game-data.js';
+import { replayMoves, GameHistory } from '../src/game-data.js';
 import { validateReview } from '../src/review-store.js';
 
-test('only explicit opt-in and game-specific unrated evidence allow human training', () => {
-  const live = gameRoute('https://www.chess.com/pt-BR/game/live/123?unrated=true');
-  const proof = {kind: 'unrated', key: 'live/123', opponent: 'bob-22', rated: false};
-  assert.equal(defaults.unrated, false);
-  assert.equal('friend' in defaults, false);
-  assert.equal(canCoach(live, proof, true), true);
-  for (const setting of [undefined, null, false, 'true', 1, 'bob-22']) {
-    assert.equal(canCoach(live, proof, setting), false);
+test('human hints require explicit consent regardless of URL parameters, rating or player labels', () => {
+  assert.equal(defaults.humanConfirmed, false);
+  for (const old of ['friend', 'unrated']) assert.equal(old in defaults, false);
+  for (const type of ['live', 'daily']) {
+    const route = gameRoute('https://www.chess.com/pt-BR/game/' + type + '/123?unrated=true');
+    for (const choice of [undefined, null, false, 'true', 1, 'bob-22']) {
+      assert.equal(canCoach(route, choice), false);
+    }
+    for (const rated of [undefined, 'true', 'false', '', 'unknown']) {
+      assert.ok(matchesGame(route, {dataset: { rated, gameId:'123' }}));
+      assert.equal(canCoach(route, true), true);
+    }
+    assert.equal(matchesGame(route, {dataset:{gameId:'456'}}),false);
+    assert.equal(canCoach(route, true, {...route, kind:'bot'}),false);
+    assert.equal(canCoach(route, true, {...route, key:type + '/456'}),false);
   }
-  for (const patch of [{rated:true}, {rated:undefined}, {rated:'false'}, {key:'live/124'}, {kind:'bot'}, {kind:'friend'}]) {
-    assert.equal(canCoach(live,{...proof,...patch},true), false);
+  assert.equal(canCoach(gameRoute('https://www.chess.com/play/computer'),false),true);
+  for (const path of ['game/computer/123','game/live/0','live','play/online','analysis/game/live/123']) {
+    assert.equal(canCoach(gameRoute('https://www.chess.com/' + path),true),false);
   }
-  for (const path of ['game/live/456', 'game/daily/123','game/computer/123','game/live/0','live','play/online','analysis/game/live/123']) {
-    assert.equal(canCoach(gameRoute('https://www.chess.com/' + path),proof,true),false);
-  }
-  assert.equal(canCoach(gameRoute('https://www.chess.com/game/daily/123'),{...proof,key:'daily/123'},true),true);
 });
 
-test('a conflicting board rating blocks even a computer URL', () => {
-  const bot = gameRoute('https://www.chess.com/play/computer');
-  for (const rated of ['true', '', '1', 'unknown']) {
-    assert.equal(opponentProof(bot, {dataset:{rated}}, null, {}, {}),null);
+test('worker authorization binds confirmation to a matching game, sender and frame', t => {
+  globalThis.chrome = { runtime:{ id:'cbm', getURL: page => 'chrome-extension://cbm/' + page } };
+  t.after(() => { delete globalThis.chrome; });
+  const sender = { id:'cbm', frameId:0, url:'https://www.chess.com/play/online',
+    tab:{url:'https://www.chess.com/game/live/987'} };
+  const target = gameRoute(sender.tab.url);
+  assert.equal(allowRequest(sender, target, true),true);
+  assert.equal(allowRequest(sender, target, false),false);
+  assert.equal(allowRequest(sender, undefined, true),false);
+  for (const change of [{frameId:1}, {id:'other'}, {url:'https://example.com/'},
+    {tab:{url:'https://www.chess.com/game/live/988'}}]) {
+    assert.equal(allowRequest({...sender,...change}, target, true),false);
   }
-  assert.equal(opponentProof(bot, {dataset:{}}, null, {}, {}).kind,'bot');
+});
+
+test('switching all hints off atomically revokes human consent, other settings leave it alone', async t => {
+  const saved = { enabled:true, humanConfirmed:true };
+  globalThis.chrome = {storage:{local:{set: changes => Object.assign(saved, changes)}}};
+  t.after(() => { delete globalThis.chrome; });
+  await setSettings({color:'b', language:'en'});
+  assert.equal(saved.humanConfirmed,true);
+  await setSettings({enabled:false});
+  assert.deepEqual(saved, {enabled:false, humanConfirmed:false, color:'b', language:'en'});
+  await setSettings({enabled:true, unrated:true});
+  assert.equal(saved.humanConfirmed,false);
+  await setSettings({humanConfirmed:true, enabled:true});
+  await setSettings({humanConfirmed:false});
+  assert.equal(saved.enabled,true);
+  assert.equal(saved.humanConfirmed,false);
 });
 
 test('identify players from clocks and keep the viewer through a manual flip', () => {
@@ -72,15 +100,20 @@ test('only validated display metadata enters session storage, with exact ply ali
     {...minimal,times:[{clockMs:0},null,null]});
 });
 
-test('recognizes exact status in English and Portuguese but never guesses from unrelated text', () => {
-  for (const text of ['Variant: Standard (Unrated)', 'Variante: Padrão (Sem rating)', 'Padrão (Não classificada)']) {
-    assert.equal(parseRating(text),false);
+test('recover abbreviated FEN only if the verified history agrees with all provided fields', () => {
+  const {fen} = replayMoves(['e4','c5']);
+  const placement = fen.split(' ')[0];
+  const short = fen.split(' ').slice(0,4).join(' ');
+  for (const raw of [null, placement, short, fen]) {
+    assert.equal(resolveBoardFen(placement, raw, fen),fen);
   }
-  for (const text of ['Variant: Standard (Rated)','Variante: Padrão (Com rating)','Standard (pending)']) {
-    assert.equal(parseRating(text),true);
+  assert.equal(resolveBoardFen(placement, fen, null),fen);
+  for (const raw of [placement, short]) {
+    assert.equal(resolveBoardFen(placement, raw, undefined),null);
+    assert.equal(resolveBoardFen(placement, raw, DEFAULT_POSITION),null);
   }
-  for (const text of ['unrated', 'hey! Standard (Unrated)', 'Standard', 'Variant: Chess960 (Unrated)', '']) {
-    assert.equal(parseRating(text),null);
+  for (const raw of ['invalid', short.replace(' w ', ' b '), DEFAULT_POSITION, short + ' 1']) {
+    assert.equal(resolveBoardFen(placement, raw, fen),null);
   }
 });
 

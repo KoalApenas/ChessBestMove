@@ -1,47 +1,6 @@
 import { Chess, DEFAULT_POSITION } from 'chess.js';
-import { readSeat } from './review-data.js';
-import { parseRating } from './access.js';
-
-const username = seat => /^[a-z0-9_-]{2,32}$/i.test(seat.name ?? '') ? seat.name.toLowerCase() : '';
 
 const visible = node => node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
-
-const panelGames = new WeakMap();
-
-export function ratingEvidence(route) {
-  const rows = [];
-  for (const panel of document.querySelectorAll('.game-info-tab-component')) {
-    if (!visible(panel)) continue;
-    // Navigation may update the URL before the old game's sidebar unmounts.
-    if (panelGames.has(panel) && panelGames.get(panel) !== route.key) return true;
-    panelGames.set(panel, route.key);
-    const before = rows.length;
-    for (const field of panel.querySelectorAll('div, li, p')) {
-      if (!visible(field) || field.children.length && field.querySelector('div, li, p')) continue;
-      const rated = parseRating(field.textContent);
-      if (rated !== null) rows.push(rated);
-    }
-    // An open but incomplete Info panel invalidates a previous confirmation.
-    if (rows.length === before) return true;
-  }
-  return rows.length ? rows.some(Boolean) : null;
-}
-
-// Chess.com unmounts Info while Moves is open. A confirmation is valid only
-// for this board, this game ID and the same two players. A new session starts
-// with no rating evidence, regardless of the previous game.
-export function opponentProof(route, board, last, topSeat = readSeat('top'), bottomSeat = readSeat('bottom')) {
-  if (board.dataset.rated !== undefined && board.dataset.rated !== 'false') return null;
-  if (route.kind === 'bot') return { kind: 'bot', key: route.key };
-  if (route.kind === 'computer') return null;
-  const top = username(topSeat), bottom = username(bottomSeat);
-  if (!top || !bottom || top === bottom) return null;
-  if (board.dataset.gameId && board.dataset.gameId !== route.id) return null;
-  const same = last?.key === route.key && top === last.opponent && bottom === last.player;
-  const rated = ratingEvidence(route);
-  if (rated !== false && !(rated === null && same && last.rated === false)) return null;
-  return { kind: 'unrated', key: route.key, opponent: top, player: bottom, rated: false };
-}
 
 export function resultVisible() {
   const result = document.querySelectorAll(

@@ -29,6 +29,22 @@ export function validGame(fen) {
   return game;
 }
 
+// A board can expose just its placement, or the first four FEN fields.
+// Fill missing fields only from a legal replay of this exact position.
+export function resolveBoardFen(placement, raw, replay) {
+  if (!placement) return null;
+  const recorded = replay?.split(' ')[0] === placement ? replay : null;
+  if (!raw) return recorded;
+  if (typeof raw !== 'string' || raw.length > 110) return null;
+  const fields = raw.split(' ');
+  if (fields[0] !== placement) return null;
+  if (fields.length === 6) return validGame(raw)?.fen() ?? null;
+  if (!recorded || ![1, 4].includes(fields.length)) return null;
+  if (fields.length === 1) return recorded;
+  const complete = raw + ' ' + recorded.split(' ').slice(4).join(' ');
+  return validGame(complete)?.fen() === recorded ? recorded : null;
+}
+
 export function placementFromClasses(pieceClasses) {
   const squares = Array(64).fill('');
   for (const classes of pieceClasses) {

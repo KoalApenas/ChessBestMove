@@ -3,7 +3,7 @@ import { Chess } from 'chess.js';
 import { strict as assert } from 'node:assert';
 import { resolve } from 'node:path';
 import { mkdir } from 'node:fs/promises';
-import { inspectReview, unratedTests } from './review-test.js';
+import { inspectReview, humanTests } from './review-test.js';
 
 const extension = resolve(process.env.EXTENSION_DIR || 'dist');
 const browser = process.env.BROWSER_PATH;
@@ -182,7 +182,7 @@ try {
   const url = sw.url().replace('background.js', '');
   await localTests(url);
   await botTests(url);
-  await unratedTests(context, url, pieceHtml, checkArrows);
+  await humanTests(context, url, pieceHtml, checkArrows);
   assert.deepEqual(errors, []);
 } finally {
   await context.close();

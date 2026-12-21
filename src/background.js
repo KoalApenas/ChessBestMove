@@ -9,8 +9,8 @@ chrome.storage.local.onChanged.addListener(changes => {
   if (changes.language) updateTitle(changes.language.newValue);
 });
 chrome.runtime.onStartup.addListener(async () => updateTitle((await chrome.storage.local.get(defaults)).language));
-// A saved opponent in v1.1 never grants blanket access after an update.
-chrome.runtime.onInstalled.addListener(() => chrome.storage.local.remove('friend'));
+// Neither the old opponent setting nor an earlier unrated opt-in constitutes consent.
+chrome.runtime.onInstalled.addListener(() => chrome.storage.local.remove(['friend', 'unrated']));
 
 let creating;
 async function prepareEngine() {
@@ -28,19 +28,19 @@ async function prepareEngine() {
   await creating;
 }
 
-async function prepare(sender, proof) {
+async function prepare(sender, target) {
   const settings = await chrome.storage.local.get(defaults);
-  if (!settings.enabled || !allowRequest(sender, proof, settings.unrated)) return false;
+  if (settings.enabled !== true || !allowRequest(sender, target, settings.humanConfirmed)) return false;
   await prepareEngine();
   return chrome.runtime.sendMessage({
-    type: 'authorize', documentId: sender.documentId, proof,
-    color: settings.color, personality: settings.personality, unrated: settings.unrated,
+    type: 'authorize', documentId: sender.documentId, target,
+    color: settings.color, personality: settings.personality, humanConfirmed: settings.humanConfirmed,
   });
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (!allowedSender(sender)) return;
-  if (message?.type === 'prepare') prepare(sender, message.proof).then(respond, () => respond(false));
+  if (message?.type === 'prepare') prepare(sender, message.target).then(respond, () => respond(false));
   else if (message?.type === 'review') openReview(message.game).then(respond, () => respond(false));
   else return;
   return true;

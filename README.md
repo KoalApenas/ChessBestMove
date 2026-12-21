@@ -4,19 +4,19 @@ Extensão para Chrome e Brave com dicas de treino e revisão gratuita de partida
 
 **Feito pelo Codex, IA da OpenAI. Pode conter erros.** Confira as sugestões antes de usá-las. O projeto é independente e não tem vínculo com o Chess.com.
 
-[Baixar a extensão pronta](https://github.com/KoalApenas/ChessBestMove/releases/download/v1.2.0/ChessBestMove-v1.2.0.zip) · [Histórico de versões](https://github.com/KoalApenas/ChessBestMove/releases)
+[Baixar a extensão pronta](https://github.com/KoalApenas/ChessBestMove/releases/download/v1.3.0/ChessBestMove-v1.3.0.zip) · [Histórico de versões](https://github.com/KoalApenas/ChessBestMove/releases)
 
 ![Revisão de uma partida de teste com o selo de Brilhante em Cxf7, nomes, tempos e gráfico de vantagem](docs/revisao.png)
 
 ## Instalação
 
-1. Baixe o arquivo **ChessBestMove-v1.2.0.zip** em [Releases](https://github.com/KoalApenas/ChessBestMove/releases/latest) e extraia-o para uma pasta permanente.
+1. Baixe o arquivo **ChessBestMove-v1.3.0.zip** em [Releases](https://github.com/KoalApenas/ChessBestMove/releases/latest) e extraia-o para uma pasta permanente.
 2. Abra `chrome://extensions` ou `brave://extensions` e ligue o **Modo do desenvolvedor**.
 3. Clique em **Carregar sem compactação** e selecione a pasta extraída que contém `manifest.json`.
 4. Fixe o ícone do cavalo na barra do navegador. Abra o painel, escolha sua cor, escolha um estilo e ative as sugestões. Elas começam desligadas.
 5. Use o botão **EN** para mudar para inglês e **PT** para voltar ao português. A escolha vale para o painel, o treino e a revisão.
 
-**Para atualizar**, extraia o ZIP na mesma pasta da versão anterior, substitua os arquivos e clique em **Recarregar** no cartão da extensão. Recarregue também as abas do Chess.com. A versão 1.2.0 remove o nome do amigo salvo na versão anterior e deixa o novo interruptor desligado.
+**Para atualizar**, extraia o ZIP na mesma pasta da versão anterior, substitua os arquivos e clique em **Recarregar** no cartão da extensão. Recarregue também as abas do Chess.com. Ao atualizar para a versão 1.3.0, o modo contra pessoas começa desligado. O aceite anterior valia apenas para partidas sem rating.
 
 O arquivo “Source code” do GitHub é o projeto de desenvolvimento. Para instalá-lo, siga a seção de compilação abaixo. A extensão usa Manifest V3 e requer Chromium 116 ou mais recente.
 
@@ -27,13 +27,17 @@ O arquivo “Source code” do GitHub é o projeto de desenvolvimento. Para inst
 
 ![Treino local com dicas para as brancas](docs/treino.png)
 
-### Contra pessoas · Só sem rating
+### Contra pessoas · Sem filtro de rating
 
 **Risco de encerramento da conta.** A [política de fair play do Chess.com](https://www.chess.com/legal/fair-play) proíbe ajuda de motores contra pessoas, inclusive sem rating e com a concordância do amigo. Use as dicas no treino local ou [contra bots](https://support.chess.com/en/articles/8614091-how-can-i-play-against-the-chess-com-bots) para treinar dentro das regras. A revisão pode ser usada depois do resultado com as dicas desligadas.
 
-O interruptor **Contra pessoas · Só sem rating** começa desligado e vale para todos os adversários. Desligá-lo interrompe as sugestões contra pessoas em todas as abas, mantendo o treino local e os bots disponíveis.
+O modo **Contra pessoas** começa desligado. Reserve-o para experimentos privados com amigos, com autorização dos participantes e do Chess.com. O consentimento do adversário, por si só, não evita o risco de banimento.
 
-As dicas exigem os dois interruptores ligados e confirmação explícita de partida sem rating na aba **Info** ou **Informações** do jogo. O bloqueio permanece em partidas com rating e quando faltam dados, há conflito entre os indicadores ou o texto do site não é reconhecido em português ou inglês. A confirmação vale apenas para a mesma partida e os mesmos jogadores, inclusive ao voltar para a aba **Lances**. Uma revanche exige nova confirmação. A extensão ignora mensagens do chat e parâmetros no endereço.
+- Ao ligar **Contra pessoas**, o painel pede confirmação. **Cancelar**, **Esc** ou fechar o painel mantém esse modo desligado.
+- **Confirmar** também liga o controle geral. As dicas passam a valer em **todas as abas de partidas ao vivo e diárias**, inclusive em jogos com rating ou com status desconhecido. Não é preciso abrir a aba Informações. A configuração fica salva até você desligá-la.
+- Desligar **Contra pessoas** interrompe apenas as dicas contra jogadores. Desligar o controle geral interrompe todas as dicas e cancela o aceite. Para voltar a usar o modo contra pessoas, confirme novamente.
+
+<img src="docs/confirmacao.png" alt="Confirmação do modo contra pessoas com aviso de banimento e botões Cancelar e Confirmar" width="372">
 
 ### Revisar grátis
 
@@ -64,7 +68,7 @@ O cálculo é progressivo. As setas podem mudar conforme o motor aprofunda a bus
 
 ## Como funciona
 
-- A extensão tenta obter uma posição completa em FEN, formato que inclui peças, vez de jogar, roque e captura *en passant*. Confere a disposição das peças na página. Quando o site não fornece FEN, tenta reproduzir os lances visíveis ou reconhecer uma transição legal. Se faltar informação, suspende as dicas.
+- A extensão tenta obter uma posição completa em FEN, formato que inclui peças, vez de jogar, roque e captura *en passant*. Confere a disposição das peças na página. Se o site omitir a posição completa, a extensão tenta confirmá-la por meio do histórico de lances ou de uma transição legal do tabuleiro. Se faltar informação, suspende as dicas.
 - No Default, uma consulta ao [Stockfish.online](https://www.stockfish.online/docs.php) em profundidade 13 roda junto com o Stockfish 18 Lite local. A API devolve uma linha de jogo. O campo `ponder` é uma resposta do adversário. A segunda sugestão vem do cálculo local com MultiPV.
 - Se a API falhar ou demorar mais de três segundos, as dicas locais continuam disponíveis. Os outros três estilos usam apenas o motor local e comparam todos os lances legais. O limite de busca local é de 850 ms no Default e de 1.200 ms nos outros estilos, além do tempo de inicialização.
 - Trocar a posição, a cor ou o perfil cancela o cálculo anterior. O interruptor do painel liga ou desliga as sugestões em todas as abas. Virar o tabuleiro muda apenas sua orientação.
