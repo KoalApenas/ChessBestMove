@@ -56,6 +56,12 @@
       <symbol id="icon-flip" viewBox="0 0 24 24"><path d="M4 8h16l-4-4M20 16H4l4 4"/></symbol>
       <symbol id="icon-prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
       <symbol id="icon-first" viewBox="0 0 24 24"><path d="m18 5-7 7 7 7M6 5v14"/></symbol>
+      <symbol id="icon-elapsed" viewBox="0 0 24 24">
+        <circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 0v4m6 2 2-2m-8 8 3-3"/>
+      </symbol>
+      <symbol id="icon-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>
+      </symbol>
     </defs>
   </svg>
 
@@ -86,14 +92,22 @@
 
   <main hidden>
     <section class="replay" data-label="replay">
+      <div id="player-top" class="player"></div>
       <div class="surface">
         <div id="board" role="img"></div>
         <div id="arrows" aria-hidden="true"></div>
       </div>
+      <div id="player-bottom" class="player"></div>
       <nav data-label="replay">
+        <span id="position"></span>
         <button id="first" data-label="first" aria-keyshortcuts="Home"><svg aria-hidden="true"><use href="#icon-first"/></svg></button>
         <button id="prev" data-label="prev" aria-keyshortcuts="ArrowLeft"><svg aria-hidden="true"><use href="#icon-prev"/></svg></button>
-        <span id="position"></span>
+        <button id="playback" class="primary" aria-keyshortcuts="K Space" data-playing="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path class="play" d="M6 4 20 12 6 20Z" fill="currentColor"/>
+            <path class="pause" d="M8 5v14m8-14v14" stroke-width="4"/>
+          </svg>
+        </button>
         <button id="next" data-label="next" aria-keyshortcuts="ArrowRight"><svg aria-hidden="true"><use href="#icon-prev"/></svg></button>
         <button id="last" data-label="last" aria-keyshortcuts="End"><svg aria-hidden="true"><use href="#icon-first"/></svg></button>
         <button id="flip" data-label="flip" aria-keyshortcuts="F"><svg aria-hidden="true"><use href="#icon-flip"/></svg></button>
@@ -105,10 +119,12 @@
         </div>
         <div class="graph">
           <svg id="chart" viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true">
+            <path id="fill-black"/>
             <path id="fill"/>
-            <path id="zero" d="M0 50H600"/>
+            <path id="zero"/>
             <path id="curve"/>
             <path id="cursor"/>
+            <g id="markers"></g>
           </svg>
           <input id="scrub" type="range" min="0" value="0" data-label="seek">
         </div>
@@ -145,13 +161,21 @@
         <div class="results">
           <div id="summary" class="scroll">
             <table>
-              <thead><tr><th data-copy="category"></th><th data-copy="w"></th><th data-copy="b"></th></tr></thead>
+              <thead><tr>
+                <th data-copy="category"></th>
+                <th><span data-copy="w"></span><bdi data-player="w"></bdi></th>
+                <th><span data-copy="b"></span><bdi data-player="b"></bdi></th>
+              </tr></thead>
               <tbody id="counts"></tbody>
             </table>
           </div>
           <div id="moves" class="scroll" hidden>
             <table>
-              <thead><tr><th>#</th><th data-copy="w"></th><th data-copy="b"></th></tr></thead>
+              <thead><tr>
+                <th>#</th>
+                <th><span data-copy="w"></span><bdi data-player="w"></bdi></th>
+                <th><span data-copy="b"></span><bdi data-player="b"></bdi></th>
+              </tr></thead>
               <tbody id="history"></tbody>
             </table>
           </div>

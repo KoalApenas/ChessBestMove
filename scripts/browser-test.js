@@ -3,7 +3,7 @@ import { Chess } from 'chess.js';
 import { strict as assert } from 'node:assert';
 import { resolve } from 'node:path';
 import { mkdir } from 'node:fs/promises';
-import { inspectReview, friendTests } from './review-test.js';
+import { inspectReview, unratedTests } from './review-test.js';
 
 const extension = resolve(process.env.EXTENSION_DIR || 'dist');
 const browser = process.env.BROWSER_PATH;
@@ -20,12 +20,18 @@ const errors = [];
 context.on('weberror', err => errors.push(err.error().message));
 
 async function checkArrows(page, game) {
-  const groups = page.locator('svg[data-cbm] [data-move]');
   const legal = game.moves({ verbose: true }).map(move => move.lan);
-  await groups.nth(1).waitFor();
-  const data = await groups.evaluateAll(items => items.map(item => ({
-    move: item.dataset.move, opacity: getComputedStyle(item).opacity,
-  })));
+  // Progressive engine updates can replace the SVG between Playwright calls.
+  // Query both live nodes and their computed styles in one DOM snapshot.
+  const snapshot = await page.waitForFunction(() => {
+    const host = document.getElementById('chessbestmove-overlay')?.shadowRoot ?? document;
+    const items = host.querySelectorAll('svg[data-cbm] [data-move]');
+    return items.length === 2 && [...items].map(item => ({
+      move: item.dataset.move, opacity: getComputedStyle(item).opacity,
+    }));
+  });
+  const data = await snapshot.jsonValue();
+  await snapshot.dispose();
   assert.deepEqual(data.map(d => d.opacity).sort(), ['0.25', '1']);
   assert.equal(new Set(data.map(d => d.move)).size, 2);
   for (const { move } of data) assert.ok(legal.includes(move), move + ' is illegal');
@@ -87,7 +93,7 @@ async function localTests(url) {
   await page.click('#language');
   await page.getByText('Revisar grátis', {exact:true}).waitFor();
   await page.screenshot({ path: 'artifacts/fim.png', fullPage: true });
-  await inspectReview(context, page, 4);
+  await inspectReview(context, page, 4, { viewer: 'b' });
   await page.click('#new');
   await page.locator('#chessbestmove-review').waitFor({ state: 'detached' });
   await page.getByText('Vez das brancas').waitFor();
@@ -176,7 +182,7 @@ try {
   const url = sw.url().replace('background.js', '');
   await localTests(url);
   await botTests(url);
-  await friendTests(context, url, pieceHtml, checkArrows);
+  await unratedTests(context, url, pieceHtml, checkArrows);
   assert.deepEqual(errors, []);
 } finally {
   await context.close();

@@ -224,10 +224,13 @@ function updateGame() {
   renderResult();
   byId('undo').disabled = !played.length;
   renderSuggestions([]);
-  coach.setPosition(finished ? null : game.fen());
+  coach.setPosition(finished ? null : game.fen(), undefined, played.at(-1)?.lan);
   select(null);
   renderHistory();
-  if (finished && !wasFinished) showReview({ startFen: initialFen, moves: played.map(move => move.lan) });
+  if (finished && !wasFinished) {
+    const record = { startFen: initialFen, moves: played.map(move => move.lan) };
+    showReview(record, 'local', () => ({ viewer: document.querySelector('input[name=color]:checked')?.value }));
+  }
   if (!finished && wasFinished) hideReview();
 }
 

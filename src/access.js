@@ -1,8 +1,6 @@
-import { normalizeFriend } from './settings.js';
-
 // Positive list. A query parameter, text on the page or a user's setting
 // can never grant access to /game/live, /game/daily or matchmaking.
-// Human games need a matching opponent AND game-specific unrated evidence.
+// Human games need explicit opt-in AND game-specific unrated evidence.
 export function gameRoute(url) {
   try {
     const { origin, pathname } = new URL(url);
@@ -39,11 +37,11 @@ export function parseRating(text) {
   return true; // Unknown status on a recognized variant row also blocks hints.
 }
 
-export function canCoach(route, proof, friend) {
+export function canCoach(route, proof, unrated) {
   if (!route || !proof || proof.key !== route.key) return false;
   if (route.kind === 'bot') return proof.kind === 'bot';
-  return ['live','daily'].includes(route.kind) && proof.kind === 'friend' &&
-    proof.rated === false && !!normalizeFriend(friend) && proof.opponent === normalizeFriend(friend);
+  return ['live','daily'].includes(route.kind) && proof.kind === 'unrated' &&
+    proof.rated === false && unrated === true;
 }
 
 export function allowedSender(sender) {
@@ -54,8 +52,8 @@ export function allowedSender(sender) {
   return sender.url?.startsWith('https://www.chess.com/') && !!gameRoute(sender.tab?.url ?? sender.url);
 }
 
-export function allowRequest(sender, proof, friend) {
+export function allowRequest(sender, proof, unrated) {
   if (!allowedSender(sender)) return false;
   if (sender.url === chrome.runtime.getURL('studio.html')) return proof?.kind === 'studio';
-  return canCoach(gameRoute(sender.tab?.url ?? sender.url), proof, friend);
+  return canCoach(gameRoute(sender.tab?.url ?? sender.url), proof, unrated);
 }

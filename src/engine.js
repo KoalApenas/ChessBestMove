@@ -30,13 +30,13 @@ async function fetchMove(fen, legal, signal) {
   return response.ok ? onlineBest(await response.json(), legal) : null;
 }
 
-function analyze(port, { fen, personality, color }) {
+function analyze(port, { fen, personality, color, previousMove }) {
   const game = validGame(fen);
   if (!game || game.turn() !== color || !profiles.includes(personality) || game.isGameOver()) {
     port.postMessage({ moves: [], status: 'Sem posição para analisar', statusEn: 'No position to analyze', done: true });
     return;
   }
-  const key = fen + ':' + personality;
+  const key = fen + ':' + personality + ':' + (previousMove ?? '');
   if (cache.has(key)) return port.postMessage(cache.get(key));
 
   const legal = new Set(game.moves({ verbose: true }).map(move => move.lan));
@@ -57,7 +57,7 @@ function analyze(port, { fen, personality, color }) {
   function report() {
     if (stopped) return;
     const done = localDone && remoteDone;
-    const moves = rankMoves(fen, lines, personality, online);
+    const moves = rankMoves(fen, lines, personality, online, previousMove);
     if (!done && !moves.length) return;
     const depth = lines[0]?.depth;
     let status = 'Calculando…';
@@ -125,7 +125,7 @@ function analyze(port, { fen, personality, color }) {
   }
 }
 
-// A one-use approval from the service worker binds the saved friend and
+// A one-use approval from the service worker binds the game evidence and
 // settings to one tab's document. A content port alone cannot start a search.
 const approvals = new Map();
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
@@ -145,7 +145,7 @@ chrome.runtime.onConnect.addListener(port => {
     approvals.delete(message.ticket);
     if (!approval || approval.documentId !== port.sender.documentId ||
         approval.color !== message.color || approval.personality !== message.personality ||
-        !allowRequest(port.sender, approval.proof, approval.proof?.opponent)) return port.disconnect();
+        !allowRequest(port.sender, approval.proof, approval.unrated)) return port.disconnect();
     analyze(port, message);
   }
   port.onMessage.addListener(start);

@@ -1,4 +1,14 @@
 import { validGame } from './position.js';
+import { displayName } from './review-data.js';
+
+function validatedTime(source) {
+  const result = {};
+  for (const field of ['elapsedMs', 'clockMs']) {
+    const ms = source?.[field];
+    if (Number.isSafeInteger(ms) && ms >= 0 && ms <= 365 * 86400000) result[field] = ms;
+  }
+  return Object.keys(result).length ? result : null;
+}
 
 export function validateReview(data) {
   if (!Array.isArray(data?.moves) || !data.moves.length || data.moves.length > 4096) return null;
@@ -13,7 +23,15 @@ export function validateReview(data) {
       return null;
     }
   }
-  return { startFen: data.startFen, moves: data.moves };
+  const record = { startFen: data.startFen, moves: data.moves };
+  if (data.viewer === 'w' || data.viewer === 'b') record.viewer = data.viewer;
+  const w = displayName(data.players?.w), b = displayName(data.players?.b);
+  if (w || b) record.players = { w, b };
+  if (Array.isArray(data.times) && data.times.length === data.moves.length) {
+    const times = data.times.map(validatedTime);
+    if (times.some(Boolean)) record.times = times;
+  }
+  return record;
 }
 
 // Only the random reference appears in the address. No game or user data

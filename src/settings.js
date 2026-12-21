@@ -1,10 +1,5 @@
-export const defaults = { enabled: false, color: 'w', personality: 'default', language: 'pt', friend: '' };
+export const defaults = { enabled: false, color: 'w', personality: 'default', language: 'pt', unrated: false };
 export const profiles = ['default', 'sacrifice', 'noob', 'tricky'];
-
-export function normalizeFriend(value) {
-  const name = typeof value === 'string' ? value.trim().replace(/^@/, '').toLowerCase() : '';
-  return /^[a-z0-9_-]{2,32}$/.test(name) ? name : '';
-}
 
 function normalize(raw) {
   return {
@@ -12,7 +7,7 @@ function normalize(raw) {
     color: raw.color === 'b' ? 'b' : 'w',
     personality: profiles.includes(raw.personality) ? raw.personality : 'default',
     language: raw.language === 'en' ? 'en' : 'pt',
-    friend: normalizeFriend(raw.friend),
+    unrated: raw.unrated === true,
   };
 }
 

@@ -2,26 +2,74 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess, DEFAULT_POSITION } from 'chess.js';
 import { gameRoute, canCoach, parseRating } from '../src/access.js';
-import { normalizeFriend } from '../src/settings.js';
-import { replayMoves, GameHistory } from '../src/game-data.js';
+import { defaults } from '../src/settings.js';
+import { reviewSeats, durationMs, captureTimes } from '../src/review-data.js';
+import { replayMoves, GameHistory, opponentProof } from '../src/game-data.js';
 import { validateReview } from '../src/review-store.js';
 
-test('strict friend identity and explicit game-specific unrated evidence', () => {
+test('only explicit opt-in and game-specific unrated evidence allow human training', () => {
   const live = gameRoute('https://www.chess.com/pt-BR/game/live/123?unrated=true');
-  const proof = {kind: 'friend', key: 'live/123', opponent: 'bob-22', rated: false};
-  assert.equal(canCoach(live, proof, ' @Bob-22 '), true);
-  for (const friend of ['', 'other', 'bob-22x', 'bob', 'bób-22']) {
-    assert.equal(canCoach(live, proof, friend), false);
+  const proof = {kind: 'unrated', key: 'live/123', opponent: 'bob-22', rated: false};
+  assert.equal(defaults.unrated, false);
+  assert.equal('friend' in defaults, false);
+  assert.equal(canCoach(live, proof, true), true);
+  for (const setting of [undefined, null, false, 'true', 1, 'bob-22']) {
+    assert.equal(canCoach(live, proof, setting), false);
   }
-  assert.equal(normalizeFriend(' @User_23 '), 'user_23');
-  for (const input of [null, 32, '../bob', '@@bob', 'bob+jane', 'two names']) assert.equal(normalizeFriend(input), '');
-  for (const patch of [{rated:true}, {rated:undefined}, {rated:'false'}, {key:'live/124'}, {kind:'bot'}]) {
-    assert.equal(canCoach(live,{...proof,...patch},'bob-22'), false);
+  for (const patch of [{rated:true}, {rated:undefined}, {rated:'false'}, {key:'live/124'}, {kind:'bot'}, {kind:'friend'}]) {
+    assert.equal(canCoach(live,{...proof,...patch},true), false);
   }
   for (const path of ['game/live/456', 'game/daily/123','game/computer/123','game/live/0','live','play/online','analysis/game/live/123']) {
-    assert.equal(canCoach(gameRoute('https://www.chess.com/' + path),proof,'bob-22'),false);
+    assert.equal(canCoach(gameRoute('https://www.chess.com/' + path),proof,true),false);
   }
-  assert.equal(canCoach(gameRoute('https://www.chess.com/game/daily/123'),{...proof,key:'daily/123'},'bob-22'),true);
+  assert.equal(canCoach(gameRoute('https://www.chess.com/game/daily/123'),{...proof,key:'daily/123'},true),true);
+});
+
+test('a conflicting board rating blocks even a computer URL', () => {
+  const bot = gameRoute('https://www.chess.com/play/computer');
+  for (const rated of ['true', '', '1', 'unknown']) {
+    assert.equal(opponentProof(bot, {dataset:{rated}}, null, {}, {}),null);
+  }
+  assert.equal(opponentProof(bot, {dataset:{}}, null, {}, {}).kind,'bot');
+});
+
+test('identify players from clocks and keep the viewer through a manual flip', () => {
+  const white = { name: 'AliceA', color: 'w' }, black = { name: 'BetoB', color: 'b' };
+  const initial = reviewSeats(white, black, false);
+  assert.deepEqual(initial.players, { w: 'AliceA', b: 'BetoB' });
+  assert.equal(initial.viewer, 'b');
+  assert.deepEqual(reviewSeats(black, white, false, initial), initial);
+  assert.equal(reviewSeats({...black, self:true}, white, false).viewer, 'b');
+  assert.equal(reviewSeats({name:'A'}, {name:'B'}, true).viewer, 'b');
+  assert.equal(reviewSeats({}, {}, false).viewer, 'w');
+});
+
+test('timestamps support fractions, chess clocks, long daily games and missing data', () => {
+  for (const [label, ms] of [['0.1s', 100], ['2,5 s',2500], ['0s',0], ['01:31.2',91200],
+    ['1:00:07',3607000], ['1d 2h 3min 4s',93784000], ['2m',120000]]) {
+    assert.equal(durationMs(label),ms);
+  }
+  for (const value of ['', '1.', null, '00:60', '2:90:00', '5 seconds?', '-1s','Nf3']) {
+    assert.equal(durationMs(value),null);
+  }
+});
+
+test('only validated display metadata enters session storage, with exact ply alignment', () => {
+  const game = replayMoves(['e4', 'c5', 'Nf3']);
+  const seats = reviewSeats({name:'Bob'}, {name:'Alice'}, true);
+  const plies = ['0.1s', undefined, '1.2s'].map(elapsed => ({
+    closest: () => null, classList:{ contains: () => false }, dataset: {elapsed}, querySelector: () => null,
+  }));
+  const details = { ...seats, times:captureTimes(game, plies) };
+  assert.deepEqual(captureTimes(game, []), details.times);
+  assert.deepEqual(validateReview({...game, ...details}), {
+    startFen: DEFAULT_POSITION, moves:game.moves, players:{w:'Bob', b:'Alice'}, viewer:'b',
+    times:[{elapsedMs:100},null,{elapsedMs:1200}],
+  });
+  const minimal = {startFen:DEFAULT_POSITION, moves:game.moves};
+  assert.deepEqual(validateReview({...game,viewer:'bad', players:{w:'<script>', b:2}, times:[{}]}),minimal);
+  assert.deepEqual(validateReview({...game,times:[{clockMs:0,extra:'a'}, {elapsedMs:-4}, {elapsedMs:'2'}]}),
+    {...minimal,times:[{clockMs:0},null,null]});
 });
 
 test('recognizes exact status in English and Portuguese but never guesses from unrelated text', () => {
@@ -55,9 +103,13 @@ test('track legal changes without Moves tab and resynchronize once it returns', 
   assert.equal(capture().moves.length,0);
   board.move('e4');
   assert.deepEqual(capture().moves,['e2e4']);
+  history.record.times = [{elapsedMs:500}];
   board.move('c5');
+  assert.deepEqual(capture().times, [{elapsedMs:500}, null]);
   board.move('Nf3');
+  board.move('d6');
   assert.equal(capture(),null);
+  board.undo();
   assert.deepEqual(capture(['e4','c5','Cf3']).moves,['e2e4','c7c5','g1f3']);
   board.undo();
   assert.deepEqual(capture(board.history()).moves,['e2e4','c7c5']);

@@ -2,9 +2,9 @@ import { watchSettings, setSettings } from './settings.js';
 import { canCoach, gameRoute } from './access.js';
 
 export function connectCoach(render, stillEligible = () => true) {
-  let settings, position = null, proof, active, generation = 0;
+  let settings, position = null, proof, previousMove, active, generation = 0;
   const studio = location.href === chrome.runtime.getURL('studio.html');
-  const allowed = () => studio || (canCoach(gameRoute(location.href), proof, settings.friend) && stillEligible(proof));
+  const allowed = () => studio || (canCoach(gameRoute(location.href), proof, settings.unrated) && stillEligible(proof));
   const show = (pt, en, moves = []) => render({ settings, moves, status: settings.language === 'en' ? en : pt });
 
   async function update() {
@@ -38,7 +38,7 @@ export function connectCoach(render, stillEligible = () => true) {
           port.disconnect();
         }
       });
-      port.postMessage({ fen: position, personality: settings.personality, color: settings.color, ticket: ready });
+      port.postMessage({ fen: position, personality: settings.personality, color: settings.color, previousMove, ticket: ready });
     } catch {
       failed();
     }
@@ -50,9 +50,11 @@ export function connectCoach(render, stillEligible = () => true) {
   });
   return {
     setSettings,
-    setPosition(fen, details = studio ? { kind: 'studio' } : null) {
-      if (position === fen && proof?.key === details?.key && proof?.opponent === details?.opponent) return;
+    setPosition(fen, details = studio ? { kind: 'studio' } : null, lastMove) {
+      if (position === fen && previousMove === lastMove && proof?.key === details?.key &&
+          proof?.opponent === details?.opponent && proof?.player === details?.player) return;
       position = fen;
+      previousMove = lastMove;
       proof = details;
       update();
     },

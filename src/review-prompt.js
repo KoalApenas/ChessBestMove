@@ -1,10 +1,11 @@
 import { watchSettings } from './settings.js';
 
-let panel, openButton, dismiss, record, key, hiddenKey, waiting, failed, opening, language = 'pt';
+let panel, openButton, dismiss, record, details, key, hiddenKey, waiting, failed, opening, fallback, language = 'pt';
 
 export function hideReview() {
+  clearTimeout(fallback);
   panel?.remove();
-  record = null;
+  record = details = null;
   waiting = false;
   key = hiddenKey = null;
 }
@@ -40,18 +41,24 @@ function createPrompt() {
   dismiss = document.createElement('button');
   dismiss.textContent = '×';
   dismiss.addEventListener('click', () => {
+    clearTimeout(fallback);
+    waiting = false;
     hiddenKey = key;
     panel.remove();
   });
   openButton.addEventListener('click', event => {
     if (!event.isTrusted) return;
-    if (record) return launch();
-    // The Info tab can hide the move list. Only change tabs in response
-    // to an explicit review click after the game has ended.
-    waiting = true;
-    translate();
+    // The Info tab can hide all timestamps, even if we tracked the moves.
+    // Only change tabs after the player asks for a post-game review.
     const tabs = document.querySelectorAll('#board-layout-sidebar [role="tab"]');
     const moves = [...tabs].find(tab => /^(moves|lances|jogadas)$/i.test(tab.textContent.trim()));
+    const hiddenTimes = moves && document.querySelector('.clock-component') &&
+      !document.querySelector('.main-line-ply') && !record?.times?.every(time => time?.elapsedMs != null);
+    if (record && (!hiddenTimes || waiting)) return launch();
+    waiting = true;
+    translate();
+    // If the tab is unavailable, still let a verified game open without times.
+    if (record) fallback = setTimeout(() => { if (waiting && record) launch(); }, 800);
     moves?.click();
   });
   strip.append(openButton, dismiss);
@@ -64,11 +71,13 @@ function createPrompt() {
 
 async function launch() {
   if (opening) return;
+  clearTimeout(fallback);
   waiting = false;
   const current = key;
   opening = openButton.disabled = true;
   try {
-    const game = { startFen: record.startFen, moves: record.moves };
+    const { startFen, moves } = record;
+    const game = { startFen, moves, ...details?.() };
     const success = await chrome.runtime.sendMessage({ type: 'review', game });
     if (current === key) failed = !success;
   } catch {
@@ -79,11 +88,12 @@ async function launch() {
   }
 }
 
-export function showReview(game, session = 'local') {
+export function showReview(game, session = 'local', readDetails) {
   if (!panel) createPrompt();
   if (session !== key || (!record && game)) failed = false;
   key = session;
   record = game;
+  details = readDetails;
   if (waiting && game && hiddenKey !== key) launch();
   translate();
   if (!panel.isConnected && hiddenKey !== key) document.body.append(panel);

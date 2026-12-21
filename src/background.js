@@ -9,6 +9,8 @@ chrome.storage.local.onChanged.addListener(changes => {
   if (changes.language) updateTitle(changes.language.newValue);
 });
 chrome.runtime.onStartup.addListener(async () => updateTitle((await chrome.storage.local.get(defaults)).language));
+// A saved opponent in v1.1 never grants blanket access after an update.
+chrome.runtime.onInstalled.addListener(() => chrome.storage.local.remove('friend'));
 
 let creating;
 async function prepareEngine() {
@@ -28,11 +30,11 @@ async function prepareEngine() {
 
 async function prepare(sender, proof) {
   const settings = await chrome.storage.local.get(defaults);
-  if (!settings.enabled || !allowRequest(sender, proof, settings.friend)) return false;
+  if (!settings.enabled || !allowRequest(sender, proof, settings.unrated)) return false;
   await prepareEngine();
   return chrome.runtime.sendMessage({
     type: 'authorize', documentId: sender.documentId, proof,
-    color: settings.color, personality: settings.personality,
+    color: settings.color, personality: settings.personality, unrated: settings.unrated,
   });
 }
 

@@ -1,6 +1,7 @@
 import { boardSelector, gameRoute, canCoach } from './access.js';
 import { placementFromClasses, validGame } from './position.js';
-import { GameHistory, historyMoves, opponentProof, resultVisible, replayMoves } from './game-data.js';
+import { GameHistory, historyPlies, historyMoves, opponentProof, resultVisible, replayMoves } from './game-data.js';
+import { readSeat, reviewSeats, viewerColor, captureTimes } from './review-data.js';
 import { connectCoach } from './coach.js';
 import { drawArrows } from './arrows.js';
 import { hideReview, showReview } from './review-prompt.js';
@@ -29,7 +30,7 @@ function siteFen(board) {
 
 function start() {
   let board, route, history, proof, seen, flipped, frame, preferences, showing = [];
-  let finished = false, review = null;
+  let finished = false, review = null, seats;
   const overlay = document.createElement('div');
   overlay.id = 'chessbestmove-overlay';
   overlay.style.cssText = 'all:initial;display:block;position:fixed;pointer-events:none;z-index:9';
@@ -45,7 +46,8 @@ function start() {
     const current = gameRoute(location.href);
     if (!current || !board?.isConnected || finished || route?.key !== current.key) return false;
     const fresh = opponentProof(current, board, proof);
-    return fresh?.key === details?.key && fresh?.opponent === details?.opponent && !!fresh && !resultVisible();
+    return !!fresh && fresh.key === details?.key && fresh.opponent === details?.opponent &&
+      fresh.player === details?.player && !resultVisible();
   }
 
   function align() {
@@ -73,6 +75,7 @@ function start() {
 
   function reset() {
     proof = seen = review = null;
+    seats = undefined;
     finished = false;
     history = new GameHistory();
     coach.setPosition(null);
@@ -108,15 +111,18 @@ function start() {
     }
 
     const ended = resultVisible();
-    proof = opponentProof(route, board, proof);
-    const eligible = preferences.enabled && canCoach(route, proof, preferences.friend);
     const nodes = [...board.querySelectorAll('.piece:not(.ghost)')];
     const placement = placementFromClasses(nodes.map(piece => piece.getAttribute('class') || ''));
-    const moves = historyMoves();
-    const raw = eligible && !ended ? siteFen(board) : null;
-    const signature = JSON.stringify([raw, placement, nodes.length, moves, eligible, ended, proof?.opponent]);
-    if (seen === signature) return align();
+    const plies = historyPlies();
+    const moves = historyMoves(plies);
     if (finished && route.kind === 'bot' && !ended && !moves.length && placement === DEFAULT_POSITION.split(' ')[0]) reset();
+    const top = readSeat('top'), bottom = readSeat('bottom');
+    seats = reviewSeats(top, bottom, flipped, seats);
+    proof = opponentProof(route, board, proof, top, bottom);
+    const eligible = preferences.enabled && canCoach(route, proof, preferences.unrated);
+    const raw = eligible && !ended ? siteFen(board) : null;
+    const signature = JSON.stringify([raw, placement, nodes.length, moves, eligible, ended, proof?.opponent, proof?.player]);
+    if (seen === signature) return align();
     const record = history.capture(placement, moves);
 
     if (ended || record?.terminal || finished) {
@@ -126,7 +132,10 @@ function start() {
       const complete = ended && moves.length > (record?.moves.length ?? 0)
         ? replayMoves(moves) ?? replayMoves(moves, true) : record;
       if (complete?.moves.length && (!review || complete.moves.length > review.moves.length)) review = complete;
-      showReview(review, route.key);
+      if (review) captureTimes(review, plies);
+      showReview(review, route.key, () => ({
+        players: seats.players, viewer: viewerColor(seats), times: captureTimes(review, historyPlies()),
+      }));
       seen = signature;
       return;
     }
@@ -140,7 +149,8 @@ function start() {
     }
     // While pieces are animating or the move list lags, suspend and retry.
     seen = signature;
-    coach.setPosition(fen, fen ? proof : null);
+    coach.setPosition(fen, fen ? proof : null, fen ? record?.moves.at(-1) : undefined);
+    if (record && plies.length) captureTimes(record, plies);
   }
 
   window.addEventListener('scroll', align, true);

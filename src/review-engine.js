@@ -1,9 +1,8 @@
 import { Chess, DEFAULT_POSITION } from 'chess.js';
 import { validGame } from './position.js';
-import { offeredMaterial, tactics } from './rank.js';
+import { MATE, brilliant, inspectMove, trickyWeight } from './tactics.js';
 import { collectLines } from './uci.js';
 
-const MATE = 90000;
 const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
 
 // Normalize every move before sending anything to Stockfish. Replay with a
@@ -67,7 +66,7 @@ function material(score) {
   return Math.abs(score) >= MATE ? Math.sign(score) * 2000 : score;
 }
 
-function classify(move, lines, after, loss) {
+function classify(move, lines, after, loss, previousMove, reply) {
   const [top, second] = lines;
   const before = top.score;
   const best = move.lan === top.move;
@@ -78,12 +77,15 @@ function classify(move, lines, after, loss) {
     if (before >= 160 && after <= 40 && after >= -100) return 'miss';
     if (loss >= 250) return 'blunder';
     if (loss >= 110) return 'mistake';
-    if (loss >= 55) return 'inaccuracy';
-    if (loss >= 20) return 'good';
+    if (loss >= 20) {
+      const bestMove = new Chess(move.before).move(top.move);
+      if (trickyWeight(move, loss, before, previousMove, reply, inspectMove(move), inspectMove(bestMove))) {
+        return 'tricky';
+      }
+      return loss >= 55 ? 'inaccuracy' : 'good';
+    }
   }
-  const board = new Chess(move.after);
-  if (after >= -40 && move.piece !== 'p' && offeredMaterial(board, move) >= 150) return 'brilliant';
-  if (after >= -100 && tactics(board, move) >= 55) return 'tricky';
+  if (brilliant(inspectMove(move).offer, loss, after, best ? second.score : before)) return 'brilliant';
   if (best && before >= -100 && material(before) - material(second.score) >= 130) return 'excellent';
   return best ? 'best' : 'great';
 }
@@ -116,7 +118,7 @@ export async function analyzeGame({ startFen = DEFAULT_POSITION, moves }, onStep
         index, move: move.lan, san: move.san, before: move.before, after: move.after,
         best, bestSan: new Chess(move.before).move(best).san,
         scoreBefore: sign * before || 0, scoreAfter: sign * after || 0,
-        loss, category: classify(move, lines, after, loss), pv,
+        loss, category: classify(move, lines, after, loss, played[index - 1]?.lan, next?.[0].move), pv,
       });
       lines = next;
     }

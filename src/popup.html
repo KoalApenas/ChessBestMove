@@ -85,11 +85,15 @@
         <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M7 4h13v13"/></svg><span data-en="Primary · 100%">Principal · 100%</span></span>
         <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M7 4h13v13"/></svg><span data-en="Alternative · 25%">Alternativa · 25%</span></span>
       </div>
-      <button id="manage-friend" aria-haspopup="dialog">
-        <span data-en="Chess.com friend">Amigo no Chess.com</span>
-        <span id="friend-status"></span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
-      </button>
+      <div class="unrated">
+        <label>
+          <input id="unrated" type="checkbox" role="switch" aria-describedby="warning rating-rule">
+          <span data-en="Against people · Unrated only">Contra pessoas · Só sem rating</span>
+          <span class="track"></span>
+        </label>
+        <p id="warning" data-en="Chess.com forbids engine help against people, even in unrated games. You risk losing your account.">O Chess.com proíbe motores contra pessoas, mesmo sem rating. Se ativar, você pode perder a conta.</p>
+        <p id="rating-rule" data-en="Open the Info tab to check. Rated games and games with unknown rating status stay blocked.">Abra a aba Informações. Partidas com rating ou sem confirmação ficam bloqueadas.</p>
+      </div>
       <nav aria-label="Começar a jogar" data-label-en="Start playing">
         <a href="https://www.chess.com/play/computer" target="_blank" rel="noopener noreferrer" class="primary">
           <span data-en="Play bots">Jogar com bots</span>
@@ -109,23 +113,5 @@
       <p data-en="When enabled, Default sends the position to Stockfish.online.">O modo Default ativo envia a posição ao Stockfish.online.</p>
       <p data-en="Made by Codex (AI). May contain errors.">Feito pelo Codex (IA). Pode conter erros.</p>
     </footer>
-
-    <dialog id="friend-dialog" aria-labelledby="friend-title" aria-describedby="warning">
-      <header>
-        <h2 id="friend-title" data-en="Chess.com friend">Amigo no Chess.com</h2>
-        <button id="close" aria-label="Fechar" data-label-en="Close">×</button>
-      </header>
-      <p id="warning" data-en="Chess.com bans engine assistance against people, even in unrated games. You could lose your account, even if your friend agrees.">O Chess.com proíbe usar motores contra pessoas, mesmo sem rating. Você pode perder a conta, mesmo com a permissão do seu amigo.</p>
-      <p data-en="Ask your friend for permission first. Hints against people are limited to this username in verified unrated games. Open the Info tab to check.">Peça permissão ao seu amigo antes de jogar. Este modo só funciona contra o usuário indicado em partidas confirmadas como sem rating. Confira na aba Informações.</p>
-      <form id="friend-form">
-        <label for="friend" data-en="Friend’s username">Usuário do amigo</label>
-        <input id="friend" name="friend" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" aria-required="true" aria-describedby="error">
-        <p id="error" role="status"></p>
-        <div class="actions">
-          <button id="clear-friend" type="button" data-en="Clear">Limpar</button>
-          <button class="primary" type="submit" data-en="Save">Salvar</button>
-        </div>
-      </form>
-    </dialog>
   </body>
 </html>

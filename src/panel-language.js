@@ -30,8 +30,9 @@ export function text(pt, en) {
 export function description(personality) {
   return {
     default: text('Busca o melhor lance da posição.', 'Looks for the best move.'),
-    sacrifice: text('Arrisca material em busca de brilhantes.', 'Risks material to find brilliant moves.'),
+    sacrifice: text('Busca o máximo de sacrifícios brilhantes.', 'Aims for as many brilliant sacrifices as possible.'),
     noob: text('Busca o pior lance da posição.', 'Looks for the worst move.'),
-    tricky: text('Procura ameaças e armadilhas táticas.', 'Looks for threats and tactical traps.'),
+    tricky: text('Busca o selo Traiçoeiro com sacrifícios ou ameaças.',
+      'Seeks the Tricky badge with tough threats or sacrifices.'),
   }[personality];
 }

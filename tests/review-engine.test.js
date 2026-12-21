@@ -69,13 +69,17 @@ test('distinguishes ten categories using tactical motifs, alternative lines and 
     ['blunder', 'd2d4', 'e2e4', 50, -300, -300],
     ['miss', 'd2d4', 'e2e4', 200, 0, 0],
     ['brilliant', 'd3h7', 'd3h7', 100, 0, 115, 'r1bq1rk1/ppp1bppp/2n1pn2/3pP3/3P4/3B1N2/PPP2PPP/RNBQ1RK1 w - - 0 1'],
-    ['tricky', 'd5e7', 'd5e7', 100, 0, 115, '2r3k1/8/8/3N4/8/8/8/6K1 w - - 0 1'],
+    ['best', 'd3h7', 'd3h7', 350, 330, 355, 'r1bq1rk1/ppp1bppp/2n1pn2/3pP3/3P4/3B1N2/PPP2PPP/RNBQ1RK1 w - - 0 1'],
+    ['tricky', 'd5e7', 'g1h1', 100, 60, 60, '2r3k1/8/8/3N4/8/8/8/6K1 w - - 0 1'],
+    ['best', 'd5e7', 'd5e7', 100, 0, 115, '2r3k1/8/8/3N4/8/8/8/6K1 w - - 0 1'],
+    ['tricky', 'd1h5', 'g1f3', 50, -40, -40, 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR w KQkq - 2 3'],
+    ['inaccuracy', 'd1h5', 'd1f3', 50, -40, -40, 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR w KQkq - 2 3'],
   ];
   const responses = [];
   scriptedWorker(t, responses);
   for (const [category, move, best, score, second, resulting, startFen] of cases) {
     const game = new Chess(startFen);
-    const other = game.moves({ verbose: true }).find(m => m.lan !== best).lan;
+    const other = best === move ? game.moves({ verbose: true }).find(m => m.lan !== best).lan : move;
     game.move(move);
     responses.push([[score, best], [second, other]],
       game.moves({ verbose: true }).slice(0, 2).map(m => [-resulting, m.lan]));
@@ -84,6 +88,19 @@ test('distinguishes ten categories using tactical motifs, alternative lines and 
     assert.equal(steps[0].category, category);
     if (best === move) assert.equal(steps[0].loss, 0);
   }
+});
+
+test('the review also excludes a simple recapture that forks the king and rook', async t => {
+  const startFen = '2r3k1/4P3/6n1/3N4/8/8/8/6K1 b - - 0 13';
+  scriptedWorker(t, [
+    [[-50, 'g6e7'], [-90, 'g8h8']],
+    [[50, 'g1h1'], [20, 'd5e7']],
+    [[-20, 'g8g7'], [-25, 'g8h8']],
+  ]);
+  const steps = [];
+  await analyzeGame({ startFen, moves: ['g6e7', 'd5e7'] }, step => steps.push(step));
+  assert.equal(steps[1].san, 'Nxe7+');
+  assert.equal(steps[1].category, 'good');
 });
 
 test('a missed mate ending in stalemate is a draw without another search', async t => {

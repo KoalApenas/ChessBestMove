@@ -18,6 +18,7 @@ const categories = {
   miss: ['Chance perdida', 'Miss', '×', '#ff957d'],
   blunder: ['Capivarada', 'Blunder', '??', '#ff7885'],
 };
+const chartCategories = new Set(['brilliant', 'excellent', 'tricky', 'mistake', 'miss', 'blunder']);
 const copy = {
   ...categories,
   title: ['Revisão da partida', 'Game review'],
@@ -34,6 +35,11 @@ const copy = {
     'Choose the free review at the end of a game to see your moves here.'],
   studio: ['Abrir treino local', 'Open local training'],
   replay: ['Reprodução da partida', 'Game replay'],
+  play: ['Reproduzir (K)', 'Play (K)'],
+  pause: ['Pausar (K)', 'Pause (K)'],
+  replayAgain: ['Reproduzir novamente (K)', 'Play again (K)'],
+  elapsed: ['Tempo gasto no lance', 'Time spent on move'],
+  clock: ['Tempo restante após o lance', 'Time left after move'],
   first: ['Primeiro lance (Home)', 'First move (Home)'],
   prev: ['Lance anterior (←)', 'Previous move (←)'],
   next: ['Próximo lance (→)', 'Next move (→)'],
@@ -68,6 +74,9 @@ let analyzed = 0;
 let current = 0;
 let flipped = false;
 let view = 'compare';
+const players = {};
+let playbackTimer = null;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const controller = new AbortController();
 const t = key => copy[key][language === 'en' ? 1 : 0];
 const text = (pt, en) => language === 'en' ? en : pt;
@@ -115,6 +124,48 @@ function principalLine(step) {
   return line.join('  ');
 }
 
+function formatTime(ms, kind) {
+  const sec = Math.floor(ms / 1000);
+  const pad = value => String(value).padStart(2, '0');
+  const fraction = ms % 1000 ? text(',', '.') + String(ms % 1000).padStart(3, '0').replace(/0+$/, '') : '';
+  if (kind === 'elapsed' && sec < 60) return sec + fraction + ' s';
+  const minutes = Math.floor(sec / 60);
+  const prefix = minutes >= 60 ? Math.floor(minutes / 60) + ':' + pad(minutes % 60) : minutes;
+  return prefix + ':' + pad(sec % 60) + fraction;
+}
+
+function addTime(host, kind, value) {
+  if (!Number.isFinite(value) || value < 0) return;
+  const span = document.createElement('span');
+  span.className = 'timing ' + kind;
+  span.dataset[kind + 'Ms'] = value;
+  const duration = formatTime(Math.round(value), kind);
+  span.ariaLabel = span.title = t(kind) + ' · ' + duration;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const icon = document.createElementNS(svg.namespaceURI, 'use');
+  icon.setAttribute('href', '#icon-' + kind);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.append(icon);
+  span.append(svg, duration);
+  host.append(span);
+}
+
+function renderPlayer(id, color) {
+  const host = byId(id);
+  host.dataset.color = color;
+  const name = document.createElement('bdi');
+  name.className = 'player-name';
+  name.textContent = players[color] || t(color);
+  name.title = players[color] ? t(color) + ' · ' + players[color] : t(color);
+  host.replaceChildren(name);
+  // Only the selected move and its immediate predecessor can provide the
+  // clocks at this point in the game. Never infer times from later plies.
+  const active = rows[current].color === color;
+  const time = rows[active ? current : current - 1]?.time;
+  if (active) addTime(host, 'elapsed', time?.elapsedMs);
+  addTime(host, 'clock', time?.clockMs);
+}
+
 const squares = SQUARES.map(() => {
   const square = document.createElement('div');
   byId('board').append(square);
@@ -128,6 +179,11 @@ function renderBoard(row) {
   if (mode === 'alternative') game.move(best);
   const last = mode === 'alternative' ? best : row.move;
   const check = game.isCheck();
+  renderPlayer('player-top', flipped ? 'w' : 'b');
+  renderPlayer('player-bottom', flipped ? 'b' : 'w');
+  byId('board').dataset.flipped = flipped;
+  byId('board').dataset.view = mode;
+  byId('board').querySelector('.move-badge')?.remove();
   byId('board').ariaLabel = game.fen();
   squares.forEach((square, index) => {
     const name = SQUARES[flipped ? 63 - index : index];
@@ -150,6 +206,12 @@ function renderBoard(row) {
     svg.append(symbol);
     square.append(svg);
   });
+  if (row.step && last === row.move) {
+    const badge = mark(row.step.category);
+    badge.classList.add('move-badge');
+    badge.dataset.category = row.step.category;
+    byId('board').querySelector('[data-square="' + row.move.slice(2, 4) + '"]').append(badge);
+  }
   const arrows = byId('arrows');
   // Compare both choices from the same position. The two other views show
   // the actual resulting positions, including captures and promotions.
@@ -182,9 +244,20 @@ function updateMove(row) {
     button.append(mark(step.category), score);
     button.title = t(step.category) + ' · ' + t('best') + ' ' + san(step.bestSan);
   }
+  if (row.time) {
+    const times = document.createElement('span');
+    times.className = 'move-times';
+    addTime(times, 'elapsed', row.time.elapsedMs);
+    addTime(times, 'clock', row.time.clockMs);
+    if (times.childElementCount) button.append(times);
+  }
 }
 
 function buildTables() {
+  for (const name of document.querySelectorAll('[data-player]')) {
+    name.title = name.textContent = players[name.dataset.player] || '';
+    name.hidden = !name.textContent;
+  }
   const history = byId('history');
   history.replaceChildren();
   rows.forEach((row, index) => {
@@ -196,7 +269,7 @@ function buildTables() {
     }
     const button = document.createElement('button');
     button.dataset.index = index;
-    button.addEventListener('click', () => navigate(index));
+    button.addEventListener('click', () => seek(index));
     history.lastElementChild.cells[row.color === 'w' ? 1 : 2].append(button);
     row.button = button;
     updateMove(row);
@@ -213,7 +286,7 @@ function buildTables() {
       button.addEventListener('click', () => {
         const match = row => row.color === color && row.step?.category === key;
         const next = rows.findIndex((row, i) => i > current && match(row));
-        navigate(next === -1 ? rows.findIndex(match) : next);
+        seek(next === -1 ? rows.findIndex(match) : next);
       });
       tr.insertCell().append(button);
     }
@@ -246,19 +319,52 @@ function renderSummary() {
   }
 }
 
-const x = index => (index + 1) * 600 / rows.length;
-function renderChart() {
-  // Compress extreme positions while preserving the zero line.
-  const y = score => 50 - 45 * Math.tanh(score / 400);
-  let path = '';
-  for (const [index, { step }] of rows.entries()) {
-    if (!step) break;
-    if (!index) path = 'M0 ' + y(step.scoreBefore);
-    path += 'L' + x(index) + ' ' + y(step.scoreAfter);
-  }
-  byId('curve').setAttribute('d', path);
-  byId('fill').setAttribute('d', path ? path + 'V50H0Z' : '');
+const chart = byId('chart');
+const inset = 6;
+let graphWidth = 0;
+let graphHeight = 0;
+const x = index => inset + (index + 1) * (graphWidth - 2 * inset) / rows.length;
+function renderCursor() {
+  byId('cursor').setAttribute('d', 'M' + x(current) + ' 0V' + graphHeight);
 }
+
+function renderChart() {
+  if (!rows.length || !chart.clientWidth) return;
+  // Match SVG units to display pixels. Markers stay circular when resized.
+  graphWidth = chart.clientWidth;
+  graphHeight = chart.clientHeight;
+  const middle = graphHeight / 2;
+  chart.setAttribute('viewBox', '0 0 ' + graphWidth + ' ' + graphHeight);
+  const y = score => middle - (middle - inset) * Math.tanh(score / 400);
+  let path = '';
+  for (const [index, row] of rows.entries()) {
+    const { step } = row;
+    if (!step) break;
+    if (!index) path = 'M0 ' + y(step.scoreBefore) + 'H' + inset;
+    const cx = x(index);
+    const cy = y(step.scoreAfter);
+    path += 'L' + cx + ' ' + cy;
+    if (!chartCategories.has(step.category)) continue;
+    if (!row.marker) {
+      const marker = document.createElementNS(chart.namespaceURI, 'circle');
+      marker.dataset.index = index;
+      marker.dataset.category = step.category;
+      marker.setAttribute('fill', categories[step.category][3]);
+      marker.setAttribute('r', '4.4');
+      byId('markers').append(marker);
+      row.marker = marker;
+    }
+    row.marker.setAttribute('cx', cx);
+    row.marker.setAttribute('cy', cy);
+  }
+  if (analyzed === rows.length) path += 'H' + graphWidth;
+  byId('zero').setAttribute('d', 'M0 ' + middle + 'H' + graphWidth);
+  byId('curve').setAttribute('d', path);
+  byId('fill').setAttribute('d', path ? path + 'V' + graphHeight + 'H0Z' : '');
+  byId('fill-black').setAttribute('d', path ? path + 'V0H0Z' : '');
+  renderCursor();
+}
+new ResizeObserver(renderChart).observe(chart);
 
 function revealMove() {
   if (byId('moves').hidden) return;
@@ -294,9 +400,61 @@ function navigate(index) {
   byId('scrub').max = rows.length;
   byId('scrub').value = index + 1;
   byId('scrub').ariaValueText = byId('selected').textContent;
-  byId('cursor').setAttribute('d', 'M' + x(index) + ' 0V100');
+  updatePlayback();
+  renderCursor();
   renderBoard(row);
 }
+
+function updatePlayback() {
+  const button = byId('playback');
+  const playing = playbackTimer !== null;
+  button.dataset.playing = playing;
+  button.ariaLabel = button.title = t(playing ? 'pause' : current === rows.length - 1 ? 'replayAgain' : 'play');
+}
+
+function pause() {
+  clearInterval(playbackTimer);
+  playbackTimer = null;
+  updatePlayback();
+}
+
+function seek(index) {
+  pause();
+  navigate(index);
+}
+
+function playMove(index) {
+  navigate(index);
+  if (reduceMotion.matches) return;
+  const { move, san } = rows[index];
+  function slide(from, to) {
+    const start = byId('board').querySelector('[data-square="' + from + '"]');
+    const end = byId('board').querySelector('[data-square="' + to + '"]');
+    const dx = start.offsetLeft - end.offsetLeft;
+    const dy = start.offsetTop - end.offsetTop;
+    end.querySelector('.piece')?.animate([
+      { transform: 'translate(' + dx + 'px,' + dy + 'px)', zIndex: 2 },
+      { transform: 'translate(0, 0)', zIndex: 2 },
+    ], { duration: 190, easing: 'ease-out' });
+  }
+  slide(move.slice(0, 2), move.slice(2, 4));
+  if (san.startsWith('O-O')) {
+    const long = san.startsWith('O-O-O');
+    slide((long ? 'a' : 'h') + move[1], (long ? 'd' : 'f') + move[1]);
+  }
+}
+
+byId('playback').addEventListener('click', () => {
+  if (playbackTimer !== null) return pause();
+  const restart = current === rows.length - 1;
+  view = 'played';
+  playbackTimer = setInterval(() => {
+    if (current < rows.length - 1) playMove(current + 1);
+    if (current === rows.length - 1) pause();
+  }, 1100);
+  if (restart || byId('board').dataset.view !== 'played') playMove(restart ? 0 : current);
+  else updatePlayback();
+});
 
 function progress() {
   const bar = byId('progress');
@@ -329,9 +487,13 @@ async function load() {
     data = await readReview();
     if (data?.moves.length) {
       const game = new Chess(data.startFen);
-      rows = data.moves.map(uci => {
+      flipped = data.viewer === 'b';
+      for (const side of ['w', 'b']) {
+        if (typeof data.players?.[side] === 'string') players[side] = data.players[side].trim();
+      }
+      rows = data.moves.map((uci, index) => {
         const { before, after, san, color, lan } = game.move(uci);
-        return { before, after, san, color, move: lan, number: Number(before.split(' ')[5]) };
+        return { before, after, san, color, move: lan, number: Number(before.split(' ')[5]), time: data.times?.[index] };
       });
     }
     status = rows.length ? 'running' : 'empty';
@@ -378,28 +540,38 @@ for (const id of ['summary', 'history']) {
 }
 for (const id of ['played', 'alternative', 'compare']) {
   byId(id).addEventListener('click', () => {
+    pause();
     view = id;
     renderBoard(rows[current]);
   });
 }
-byId('first').addEventListener('click', () => navigate(0));
-byId('last').addEventListener('click', () => navigate(rows.length - 1));
-byId('prev').addEventListener('click', () => navigate(current - 1));
-byId('next').addEventListener('click', () => navigate(current + 1));
+byId('first').addEventListener('click', () => seek(0));
+byId('last').addEventListener('click', () => seek(rows.length - 1));
+byId('prev').addEventListener('click', () => seek(current - 1));
+byId('next').addEventListener('click', () => seek(current + 1));
 byId('flip').addEventListener('click', () => {
   flipped = !flipped;
   renderBoard(rows[current]);
 });
-byId('scrub').addEventListener('input', event => navigate(Math.max(0, event.target.valueAsNumber - 1)));
+byId('scrub').addEventListener('input', event => seek(Math.max(0, event.target.valueAsNumber - 1)));
 window.addEventListener('keydown', event => {
   if (!rows.length || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (event.key.toLowerCase() === 'k' || (event.key === ' ' && !event.target.closest('button'))) {
+    event.preventDefault();
+    if (!event.repeat) byId('playback').click();
+    return;
+  }
   const id = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'last', f: 'flip', F: 'flip' }[event.key];
   if (id && typeof id === 'string') {
     event.preventDefault();
     byId(id).click();
   }
 });
-window.addEventListener('pagehide', () => controller.abort());
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+window.addEventListener('pagehide', () => {
+  pause();
+  controller.abort();
+});
 watchSettings(settings => {
   if (settings.language === language) return;
   language = settings.language;

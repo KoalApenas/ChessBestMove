@@ -4,19 +4,19 @@ Extensão para Chrome e Brave com dicas de treino e revisão gratuita de partida
 
 **Feito pelo Codex, IA da OpenAI. Pode conter erros.** Confira as sugestões antes de usá-las. O projeto é independente e não tem vínculo com o Chess.com.
 
-[Baixar a extensão pronta](https://github.com/KoalApenas/ChessBestMove/releases/download/v1.1.0/ChessBestMove-v1.1.0.zip) · [Histórico de versões](https://github.com/KoalApenas/ChessBestMove/releases)
+[Baixar a extensão pronta](https://github.com/KoalApenas/ChessBestMove/releases/download/v1.2.0/ChessBestMove-v1.2.0.zip) · [Histórico de versões](https://github.com/KoalApenas/ChessBestMove/releases)
 
-![Revisão de uma partida, com gráfico e comparação entre o lance jogado e o recomendado](docs/revisao.png)
+![Revisão de uma partida de teste com o selo de Brilhante em Cxf7, nomes, tempos e gráfico de vantagem](docs/revisao.png)
 
 ## Instalação
 
-1. Baixe o arquivo **ChessBestMove-v1.1.0.zip** em [Releases](https://github.com/KoalApenas/ChessBestMove/releases/latest) e extraia-o para uma pasta permanente.
+1. Baixe o arquivo **ChessBestMove-v1.2.0.zip** em [Releases](https://github.com/KoalApenas/ChessBestMove/releases/latest) e extraia-o para uma pasta permanente.
 2. Abra `chrome://extensions` ou `brave://extensions` e ligue o **Modo do desenvolvedor**.
 3. Clique em **Carregar sem compactação** e selecione a pasta extraída que contém `manifest.json`.
 4. Fixe o ícone do cavalo na barra do navegador. Abra o painel, escolha sua cor, escolha um estilo e ative as sugestões. Elas começam desligadas.
 5. Use o botão **EN** para mudar para inglês e **PT** para voltar ao português. A escolha vale para o painel, o treino e a revisão.
 
-**Atualização da versão 1.0.0**. Extraia a nova versão na mesma pasta da anterior e clique em **Recarregar** no cartão da extensão. Recarregue também as abas do Chess.com. A versão 1.1.0 passa a ler páginas de partidas humanas para detectar o resultado, os jogadores e o status de rating.
+**Para atualizar**, extraia o ZIP na mesma pasta da versão anterior, substitua os arquivos e clique em **Recarregar** no cartão da extensão. Recarregue também as abas do Chess.com. A versão 1.2.0 remove o nome do amigo salvo na versão anterior e deixa o novo interruptor desligado.
 
 O arquivo “Source code” do GitHub é o projeto de desenvolvimento. Para instalá-lo, siga a seção de compilação abaixo. A extensão usa Manifest V3 e requer Chromium 116 ou mais recente.
 
@@ -27,19 +27,23 @@ O arquivo “Source code” do GitHub é o projeto de desenvolvimento. Para inst
 
 ![Treino local com dicas para as brancas](docs/treino.png)
 
-### Amigo no Chess.com
+### Contra pessoas · Só sem rating
 
 **Risco de encerramento da conta.** A [política de fair play do Chess.com](https://www.chess.com/legal/fair-play) proíbe ajuda de motores contra pessoas, inclusive sem rating e com a concordância do amigo. Use as dicas no treino local ou [contra bots](https://support.chess.com/en/articles/8614091-how-can-i-play-against-the-chess-com-bots) para treinar dentro das regras. A revisão pode ser usada depois do resultado com as dicas desligadas.
 
-O modo de amigo começa sem nenhum nome cadastrado. O painel **Amigo no Chess.com** aceita um único nome de usuário. **Limpar** revoga essa configuração. Combine o treino com seu amigo antes de usá-lo.
+O interruptor **Contra pessoas · Só sem rating** começa desligado e vale para todos os adversários. Desligá-lo interrompe as sugestões contra pessoas em todas as abas, mantendo o treino local e os bots disponíveis.
 
-As dicas contra pessoas exigem correspondência exata com o adversário no topo do tabuleiro e uma indicação explícita de partida sem rating. O usuário precisa abrir a aba **Info** ou **Informações** na partida. Depois da confirmação, pode voltar à aba de lances. Se o site não mostrar o status reconhecido em português ou inglês, as dicas ficam bloqueadas. Trocar de partida, inclusive numa revanche, exige nova confirmação. Um parâmetro no endereço ou uma mensagem no chat não serve como confirmação.
+As dicas exigem os dois interruptores ligados e confirmação explícita de partida sem rating na aba **Info** ou **Informações** do jogo. O bloqueio permanece em partidas com rating e quando faltam dados, há conflito entre os indicadores ou o texto do site não é reconhecido em português ou inglês. A confirmação vale apenas para a mesma partida e os mesmos jogadores, inclusive ao voltar para a aba **Lances**. Uma revanche exige nova confirmação. A extensão ignora mensagens do chat e parâmetros no endereço.
 
 ### Revisar grátis
 
 Ao detectar o fim da partida, a extensão exibe **Revisar grátis** no canto inferior direito, mesmo com as dicas desligadas. Funciona em partidas terminadas com ou sem rating, contra bots e no treino local. O Stockfish 18 Lite analisa os lances no dispositivo, sem consumir uma revisão paga nem enviar a partida para uma API. A extensão precisa do histórico de lances. Se estiver oculto, abra a aba **Lances**. Partidas abortadas sem lances e variantes com posições iniciais especiais não têm revisão garantida.
 
-Clique no gráfico, selecione um lance ou use as setas do teclado. **Jogado** e **Melhor** mostram as posições resultantes. **Comparar** mostra as duas opções na posição anterior. Clique na contagem de uma categoria para navegar entre suas ocorrências.
+- A revisão coloca sua cor na parte de baixo. Os nomes aparecem junto ao tabuleiro e nas colunas de **Resumo** e **Lances**. A extensão usa a identificação do jogador e as cores dos relógios quando disponíveis. Se a página não identificar a conta, assume que o jogador inicialmente na parte inferior é você. No treino local, vale a cor selecionada ao abrir a revisão. Use **F** para virar.
+- Clique em **Reproduzir** ou pressione **K** para assistir aos lances. O mesmo controle pausa a partida. No fim, pressione novamente para assistir desde o início. Para ir a um lance, clique no gráfico, na lista ou use as teclas de direção.
+- O selo na casa de destino indica a classificação da jogada. **Jogado** e **Melhor** mostram as posições resultantes. **Comparar** mostra as duas opções na posição anterior. Clique na contagem de uma categoria para navegar entre suas ocorrências.
+- No gráfico, a área branca cresce quando as brancas ganham vantagem e a preta cresce quando as pretas ficam melhores. As bolinhas seguem as cores dos selos. Melhor, Ótimo, Bom e Impreciso ficam sem bolinha.
+- O cronômetro mostra o **tempo gasto em cada lance** quando a partida fornece esse dado. Se faltar, confira a opção [Mostrar tempos no Chess.com](https://support.chess.com/en/articles/8646920-how-do-i-turn-on-or-off-timestamps). O tempo restante tem um ícone de relógio próprio e só aparece se estiver registrado para aquele lance. A extensão nunca usa o relógio final para estimar tempos anteriores.
 
 As dez categorias são Brilhante, Excelente, Traiçoeiro, Melhor, Ótimo, Bom, Impreciso, Erro, Chance perdida e Capivarada. As classificações e a precisão são estimativas próprias, independentes do [sistema do Chess.com](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc). O motor compara duas linhas com até 90 ms por posição e profundidade máxima de 14. A extensão combina perda de avaliação, sacrifícios, ameaças e mates. A precisão estima a média de `100 / (1 + perda em peões)` dos lances analisados de cada cor.
 
@@ -50,11 +54,13 @@ As dez categorias são Brilhante, Excelente, Traiçoeiro, Melhor, Ótimo, Bom, I
 | Estilo | Como escolhe os lances |
 | --- | --- |
 | Default | Começa com o Stockfish local. Quando a API retorna um lance legal, ele vira a primeira escolha. O melhor lance local diferente dele aparece como segunda opção. |
-| Sacrificador | Dá preferência a ofertas de material que o adversário pode aceitar. Admite até 1,5 peão de perda estimada em relação à melhor avaliação. A classificação de “brilhante” no Chess.com não é garantida. |
+| Sacrificador | Prioriza sacrifícios de peça tão bons ou quase tão bons quanto a linha principal, desde que a posição continue saudável e outra escolha não ganhe facilmente. Em seguida, procura preparar um sacrifício na próxima vez ou oferecer material com pequena perda de avaliação. |
 | Noob | Mostra os dois piores resultados previstos para quem está jogando, depois de avaliar todos os lances legais na mesma profundidade. |
-| Traiçoeiro | Procura garfos, xeques, ameaças e iscas que o motor recomenda recusar. Admite até um peão de perda estimada. |
+| Traiçoeiro | Procura um lance bom ou impreciso com sacrifício, garfo ou ameaça de mate que a melhor jogada não oferece. Descarta recuos simples e recapturas identificadas pelo lance anterior. |
 
-O cálculo é progressivo. As setas podem mudar conforme o motor aprofunda a busca. As avaliações têm limite de tempo, e uma armadilha depende da resposta do adversário. Sacrificador e Traiçoeiro mantêm a prioridade de mates forçados detectados.
+Os dois estilos usam os [critérios públicos do Chess.com](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc) como referência. O site considera o rating e, no caso de Traiçoeiro, a raridade do lance entre jogadores de nível semelhante. A extensão usa a avaliação local em centésimos de peão e os motivos táticos da posição. Por isso, **não há garantia de selo oficial**.
+
+O cálculo é progressivo. As setas podem mudar conforme o motor aprofunda a busca. Sacrificador e Traiçoeiro preservam os mates forçados detectados e recorrem à avaliação do motor quando falta um lance do estilo desejado.
 
 ## Como funciona
 
@@ -65,7 +71,7 @@ O cálculo é progressivo. As setas podem mudar conforme o motor aprofunda a bus
 
 ## Privacidade e permissões
 
-As preferências, inclusive o nome do amigo, são salvas no navegador com `storage.local`. A extensão acompanha a posição e o histórico da partida na aba para detectar o fim do jogo. Ao solicitar uma revisão, a posição inicial e os lances ficam em `storage.session`, limitados às últimas 20 revisões da sessão do navegador. O documento `offscreen` executa o motor de dicas em um Web Worker. O código e o WebAssembly estão incluídos na extensão. Até 64 resultados de dicas podem ficar em memória. Não há cadastro, anúncios ou telemetria da extensão.
+As preferências de idioma, cor, perfil e interruptores ficam em `storage.local`. A extensão lê o tabuleiro, os jogadores e o histórico na aba. Ao solicitar uma revisão, a posição inicial, os lances, a cor do jogador, os nomes e os tempos disponíveis ficam em `storage.session`, limitados às últimas 20 revisões da sessão do navegador. O documento `offscreen` executa o motor de dicas em um Web Worker. O código e o WebAssembly estão incluídos na extensão. Até 64 resultados de dicas podem ficar em memória. Não há cadastro, anúncios ou telemetria da extensão.
 
 No modo Default ativo, para uma posição nova na vez da cor escolhida, a extensão envia a FEN e a profundidade para `https://stockfish.online/api/s/v2.php`. A consulta omite cookies, nome de usuário e URL da partida. Como em qualquer conexão direta, o servidor recebe o endereço IP. Para manter o cálculo inteiramente no dispositivo, selecione outro estilo antes de ativar.
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ChessBestMove",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minimum_chrome_version": "116",
   "description": "Treino sem rating e revisão local de partidas com Stockfish. Quatro estilos, português e inglês.",
   "icons": {

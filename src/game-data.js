@@ -1,13 +1,8 @@
 import { Chess, DEFAULT_POSITION } from 'chess.js';
-import { normalizeFriend } from './settings.js';
+import { readSeat } from './review-data.js';
 import { parseRating } from './access.js';
 
-const player = side => {
-  const region = document.querySelector('#board-layout-player-' + side);
-  const name = region?.querySelector('.cc-user-username-component, .user-username-component, [data-username]');
-  if (!name) return '';
-  return normalizeFriend(name.getAttribute('data-username') || name.textContent);
-};
+const username = seat => /^[a-z0-9_-]{2,32}$/i.test(seat.name ?? '') ? seat.name.toLowerCase() : '';
 
 const visible = node => node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible';
 
@@ -20,13 +15,14 @@ export function ratingEvidence(route) {
     // Navigation may update the URL before the old game's sidebar unmounts.
     if (panelGames.has(panel) && panelGames.get(panel) !== route.key) return true;
     panelGames.set(panel, route.key);
+    const before = rows.length;
     for (const field of panel.querySelectorAll('div, li, p')) {
       if (!visible(field) || field.children.length && field.querySelector('div, li, p')) continue;
       const rated = parseRating(field.textContent);
       if (rated !== null) rows.push(rated);
     }
     // An open but incomplete Info panel invalidates a previous confirmation.
-    if (!rows.length) return true;
+    if (rows.length === before) return true;
   }
   return rows.length ? rows.some(Boolean) : null;
 }
@@ -34,17 +30,17 @@ export function ratingEvidence(route) {
 // Chess.com unmounts Info while Moves is open. A confirmation is valid only
 // for this board, this game ID and the same two players. A new session starts
 // with no rating evidence, regardless of the previous game.
-export function opponentProof(route, board, last) {
+export function opponentProof(route, board, last, topSeat = readSeat('top'), bottomSeat = readSeat('bottom')) {
+  if (board.dataset.rated !== undefined && board.dataset.rated !== 'false') return null;
   if (route.kind === 'bot') return { kind: 'bot', key: route.key };
   if (route.kind === 'computer') return null;
-  const top = player('top'), bottom = player('bottom');
+  const top = username(topSeat), bottom = username(bottomSeat);
   if (!top || !bottom || top === bottom) return null;
   if (board.dataset.gameId && board.dataset.gameId !== route.id) return null;
-  if (board.dataset.rated && board.dataset.rated !== 'false') return null;
   const same = last?.key === route.key && top === last.opponent && bottom === last.player;
   const rated = ratingEvidence(route);
   if (rated !== false && !(rated === null && same && last.rated === false)) return null;
-  return { kind: 'friend', key: route.key, opponent: top, player: bottom, rated: false };
+  return { kind: 'unrated', key: route.key, opponent: top, player: bottom, rated: false };
 }
 
 export function resultVisible() {
@@ -62,11 +58,15 @@ export function resultVisible() {
   });
 }
 
-export function historyMoves() {
+export function historyPlies() {
   const list = document.querySelector('wc-simple-move-list, wc-move-list, .play-controller-moveList');
   if (!list) return [];
   const plies = list.querySelectorAll('.main-line-ply');
-  return [...(plies.length ? plies : list.querySelectorAll('[data-ply]'))].map(node => {
+  return [...(plies.length ? plies : list.querySelectorAll('[data-ply]'))];
+}
+
+export function historyMoves(plies) {
+  return plies.map(node => {
     const icon = node.querySelector('[data-figurine]')?.getAttribute('data-figurine');
     const text = (node.querySelector('.node-highlight-content') ?? node).textContent;
     const san = text.trim().replace(/[!?\s]/g, '').replace(/0/g, 'O');
@@ -101,6 +101,11 @@ export class GameHistory {
   capture(placement, moves) {
     const previous = this.record;
     const matches = data => data && data.fen.split(' ')[0] === placement;
+    const append = (lan, fen, terminal) => {
+      const next = { startFen: previous.startFen, moves: [...previous.moves, lan], fen, terminal };
+      if (previous.times) next.times = [...previous.times, null];
+      return this.record = next;
+    };
     // Normal play appends a single ply. Verify that move and the board
     // before falling back to a full replay after a jump or takeback.
     if (previous && moves.length === previous.moves.length + 1 && placement) {
@@ -108,10 +113,7 @@ export class GameHistory {
       try {
         const move = game.move(moves.at(-1));
         if (game.fen().split(' ')[0] === placement) {
-          return this.record = {
-            startFen: previous.startFen, moves: [...previous.moves, move.lan],
-            fen: game.fen(), terminal: finalBoard(game),
-          };
+          return append(move.lan, game.fen(), finalBoard(game));
         }
       } catch {
         // The complete history can include localized piece initials.
@@ -130,9 +132,6 @@ export class GameHistory {
     if (!previous || !placement) return null;
     const move = new Chess(previous.fen).moves({ verbose: true }).find(m => m.after.split(' ')[0] === placement);
     if (!move) return null;
-    return this.record = {
-      startFen: previous.startFen, moves: [...previous.moves, move.lan],
-      fen: move.after, terminal: finalBoard(new Chess(move.after)),
-    };
+    return append(move.lan, move.after, finalBoard(new Chess(move.after)));
   }
 }
