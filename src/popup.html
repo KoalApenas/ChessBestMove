@@ -29,6 +29,14 @@
         <legend data-en="My color">Minha cor</legend>
         <div class="colors">
           <label>
+            <input type="radio" name="color" value="auto" aria-describedby="auto-help">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="8"/>
+              <path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/>
+            </svg>
+            <span>Auto</span>
+          </label>
+          <label>
             <input type="radio" name="color" value="w">
             <svg viewBox="0 0 24 24" aria-hidden="true" class="white">
               <path d="M5 20h14v-2c0-2-3.5-2-3.8-7A4.7 4.7 0 1 0 8.8 11C8.5 16 5 16 5 18z"/>
@@ -43,6 +51,8 @@
             <span data-en="Black">Pretas</span>
           </label>
         </div>
+        <span id="auto-help" hidden data-en="Detect my side on Chess.com. Local practice keeps the last manual selection.">Detectar meu lado no Chess.com. O treino local usa a última cor escolhida manualmente.</span>
+        <p id="game-status" role="status" aria-atomic="true" hidden></p>
       </fieldset>
 
       <fieldset>

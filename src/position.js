@@ -29,28 +29,50 @@ export function validGame(fen) {
   return game;
 }
 
-// A board can expose just its placement, or the first four FEN fields.
-// Fill missing fields only from a legal replay of this exact position.
+// Complete abbreviated board data only from a legal replay. Keep line
+// breaks and other control characters out of the engine's UCI protocol.
 export function resolveBoardFen(placement, raw, replay) {
-  if (!placement) return null;
-  const recorded = replay?.split(' ')[0] === placement ? replay : null;
-  if (!raw) return recorded;
-  if (typeof raw !== 'string' || raw.length > 110) return null;
-  const fields = raw.split(' ');
-  if (fields[0] !== placement) return null;
-  if (fields.length === 6) return validGame(raw)?.fen() ?? null;
-  if (!recorded || ![1, 4].includes(fields.length)) return null;
-  if (fields.length === 1) return recorded;
-  const complete = raw + ' ' + recorded.split(' ').slice(4).join(' ');
-  return validGame(complete)?.fen() === recorded ? recorded : null;
+  if (raw != null && (typeof raw !== 'string' || raw.length > 160 || /[\r\n\u2028\u2029]/.test(raw))) return null;
+  const fen = (raw ?? '').trim().replace(/[ \t\u00a0]+/g, ' ');
+  const fields = fen.split(' ');
+  if (fields.length === 6) {
+    if (placement && fields[0] !== placement) return null;
+    const normalized = validGame(fen)?.fen();
+    // When individual pieces cannot be read, require two independent
+    // sources to agree on the entire position, including whose turn it is.
+    return normalized && (placement || normalized === replay) ? normalized : null;
+  }
+  if (!placement || typeof replay !== 'string' || fields.length > 5 || !replay.startsWith(placement + ' ')) return null;
+  const complete = fen ? fields.concat(replay.split(' ').slice(fields.length)).join(' ') : replay;
+  return validGame(complete)?.fen() === replay ? replay : null;
 }
 
-export function placementFromClasses(pieceClasses) {
+// The component can leave unused piece sprites in an element pool. Read
+// only live pieces and never merge two representations of the same board.
+const visibilityOptions = { checkOpacity: true, checkVisibilityCSS: true };
+export function readPlacement(board) {
+  for (const root of [board, board.shadowRoot]) {
+    if (!root) continue;
+    const pieces = [];
+    for (const node of root.querySelectorAll('.piece[class*="square-"]:not(.ghost)')) {
+      if (node.closest('.element-pool, [hidden]') || !node.checkVisibility(visibilityOptions)) continue;
+      pieces.push(node.getAttribute('class'));
+    }
+    const placement = placementFromClasses(pieces, true);
+    if (placement) return placement;
+  }
+  return null;
+}
+
+export function placementFromClasses(pieceClasses, skipHelpers = false) {
   const squares = Array(64).fill('');
   for (const classes of pieceClasses) {
-    const type = classes.match(/\b([wb])([prnbqk])\b/);
-    const square = classes.match(/\bsquare-([1-8])([1-8])\b/);
-    if (!type || !square) return null;
+    const type = classes.match(/(?:^|\s)([wb])([prnbqk])(?=\s|$)/);
+    const square = classes.match(/(?:^|\s)square-([1-8])([1-8])(?=\s|$)/);
+    if (!type || !square) {
+      if (skipHelpers) continue;
+      return null;
+    }
     const index = (8 - Number(square[2])) * 8 + Number(square[1]) - 1;
     if (squares[index]) return null;
     squares[index] = type[1] === 'w' ? type[2].toUpperCase() : type[2];

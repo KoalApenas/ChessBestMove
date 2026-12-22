@@ -50,7 +50,7 @@ label:has(:focus-visible), a:focus-visible, button:focus-visible { outline: 2px 
 input:checked ~ .track { background: var(--mint); }
 input:checked ~ .track::before { transform: translateX(17px); background: var(--bg); }
 
-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 9px 0 8px; }
+main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 9px 0 8px; }
 legend {
   color: var(--muted);
   font-size: 11px;
@@ -59,7 +59,20 @@ legend {
   letter-spacing: 1.3px;
   margin-bottom: 6px;
 }
-.colors, nav, .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+nav, .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.colors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#game-status:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+#game-status::before { content: ""; width: 7px; height: 7px; flex: none; background: currentColor; border-radius: 50%; }
+#game-status:is([data-phase="ready"], [data-phase="loading"]) { color: var(--mint); }
+#game-status:is([data-phase="reload"], [data-phase="error"], [data-phase="board"],
+    [data-phase="position"], [data-mismatch]) { color: #ffca91; }
 .legend { margin: -2px 0; font-size: 12px; color: var(--muted); }
 .legend span { display: flex; align-items: center; justify-content: center; gap: 5px; }
 .legend svg:not(.logo) { color: var(--mint); width: 15px; height: 15px; stroke-width: 3; }

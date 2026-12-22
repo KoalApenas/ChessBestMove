@@ -4,19 +4,19 @@ Extensão para Chrome e Brave com dicas de treino e revisão gratuita de partida
 
 **Feito pelo Codex, IA da OpenAI. Pode conter erros.** Confira as sugestões antes de usá-las. O projeto é independente e não tem vínculo com o Chess.com.
 
-[Baixar a extensão pronta](https://github.com/KoalApenas/ChessBestMove/releases/download/v1.3.0/ChessBestMove-v1.3.0.zip) · [Histórico de versões](https://github.com/KoalApenas/ChessBestMove/releases)
+[Baixar a extensão pronta](https://github.com/KoalApenas/ChessBestMove/releases/download/v1.3.1/ChessBestMove-v1.3.1.zip) · [Histórico de versões](https://github.com/KoalApenas/ChessBestMove/releases)
 
 ![Revisão de uma partida de teste com o selo de Brilhante em Cxf7, nomes, tempos e gráfico de vantagem](docs/revisao.png)
 
 ## Instalação
 
-1. Baixe o arquivo **ChessBestMove-v1.3.0.zip** em [Releases](https://github.com/KoalApenas/ChessBestMove/releases/latest) e extraia-o para uma pasta permanente.
+1. Baixe o arquivo **ChessBestMove-v1.3.1.zip** em [Releases](https://github.com/KoalApenas/ChessBestMove/releases/latest) e extraia-o para uma pasta permanente.
 2. Abra `chrome://extensions` ou `brave://extensions` e ligue o **Modo do desenvolvedor**.
 3. Clique em **Carregar sem compactação** e selecione a pasta extraída que contém `manifest.json`.
-4. Fixe o ícone do cavalo na barra do navegador. Abra o painel, escolha sua cor, escolha um estilo e ative as sugestões. Elas começam desligadas.
+4. Fixe o ícone do cavalo na barra do navegador. Abra o painel, deixe a cor em **Auto** ou selecione **Brancas** ou **Pretas**. Escolha um estilo e ative as sugestões. Elas começam desligadas.
 5. Use o botão **EN** para mudar para inglês e **PT** para voltar ao português. A escolha vale para o painel, o treino e a revisão.
 
-**Para atualizar**, extraia o ZIP na mesma pasta da versão anterior, substitua os arquivos e clique em **Recarregar** no cartão da extensão. Recarregue também as abas do Chess.com. Ao atualizar para a versão 1.3.0, o modo contra pessoas começa desligado. O aceite anterior valia apenas para partidas sem rating.
+**Para atualizar**, extraia o ZIP na mesma pasta da versão anterior, substitua os arquivos e clique em **Recarregar** no cartão da extensão. Recarregue também as abas do Chess.com. A versão 1.3.1 começa com a cor em **Auto** no Chess.com e mantém a confirmação dada na 1.3.0. Quem vem da 1.2.0 ou anterior precisa confirmar novamente, pois o aceite antigo valia apenas para partidas sem rating.
 
 O arquivo “Source code” do GitHub é o projeto de desenvolvimento. Para instalá-lo, siga a seção de compilação abaixo. A extensão usa Manifest V3 e requer Chromium 116 ou mais recente.
 
@@ -26,6 +26,14 @@ O arquivo “Source code” do GitHub é o projeto de desenvolvimento. Para inst
 - **Treino local** abre um tabuleiro da própria extensão para dois amigos no mesmo dispositivo. Combinem a cor que receberá as dicas. Clique na origem e no destino ou arraste a peça. Também é possível usar as teclas de direção e Enter, virar o tabuleiro, desfazer lances e escolher a peça de promoção.
 
 ![Treino local com dicas para as brancas](docs/treino.png)
+
+### Se as setas não aparecerem
+
+Abra o painel na aba da partida e leia a mensagem abaixo de **Minha cor**. Ela informa quantas setas estão visíveis ou por que a extensão está aguardando.
+
+- **Auto** usa a identificação do jogador e as cores dos relógios. Sem esses dados, assume que você está embaixo e usa a orientação do tabuleiro. Se a detecção falhar, escolha a cor manualmente. O treino local usa a última cor escolhida manualmente ou, por padrão, as brancas.
+- **Aguardando a vez** indica que o outro lado joga agora. Se já for a sua vez e o painel indicar outra cor, selecione **Auto** ou corrija a seleção manual.
+- Se a posição estiver indisponível, abra **Lances** e aguarde o fim da animação. Se o painel não detectar o tabuleiro, indicar falha no motor ou não exibir uma mensagem na aba da partida, recarregue essa aba. Confira também se a extensão tem acesso ao Chess.com.
 
 ### Contra pessoas · Sem filtro de rating
 
@@ -53,7 +61,7 @@ As dez categorias são Brilhante, Excelente, Traiçoeiro, Melhor, Ótimo, Bom, I
 
 ## Personalidades
 
-<img src="docs/painel.png" alt="Painel de configurações com o estilo Traiçoeiro ativo" width="372">
+<img src="docs/painel.png" alt="Painel com a cor em Auto, duas setas para as pretas e o estilo Traiçoeiro ativo" width="372">
 
 | Estilo | Como escolhe os lances |
 | --- | --- |
@@ -101,7 +109,7 @@ node scripts/browser-test.js --online
 
 O teste padrão deixa a API indisponível para exercitar o motor local. A última linha testa também a API real com a posição inicial. Para usar o Brave, defina a variável de ambiente `BROWSER_PATH` com o caminho do executável. Os testes usam perfis temporários, o motor WebAssembly empacotado e páginas de teste locais que reproduzem os elementos do tabuleiro. Nenhuma partida humana é aberta.
 
-Se as dicas não aparecerem, verifique a cor, a vez de jogar e a chave de ativação. A leitura da página pode parar de funcionar após mudanças do Chess.com. Os testes de integração usam páginas controladas com os elementos observados no site e não comprovam o funcionamento em uma partida humana real. O treino local independe do site.
+O teste de uma partida sem rating simulada começa na página inicial, abre o tabuleiro sem recarregar o documento e troca a seleção manual de brancas por **Auto**. Ele verifica a legalidade das duas sugestões para as pretas, as opacidades e os pixels das setas na captura de tela. Mudanças na página do Chess.com podem afetar a leitura. Esses testes não comprovam o funcionamento em uma partida humana real. O treino local independe do site.
 
 ## Licença
 

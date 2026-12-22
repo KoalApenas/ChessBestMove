@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { Chess } from 'chess.js';
+import { liveBoardTest } from './live-board-test.js';
 
 async function checkGraph(review) {
   const graph = await review.evaluate(() => {
@@ -288,6 +289,7 @@ export async function humanTests(context, url, pieceHtml, checkArrows) {
   await live.locator('#chessbestmove-overlay').waitFor({state:'detached'});
   await live.close();
 
+  await liveBoardTest(context, popup, pieceHtml, checkArrows);
   await checkArrows(page, game);
   await popup.click('.switch');
   await noHints(page);

@@ -1,5 +1,5 @@
 import { boardSelector, gameRoute, canCoach, matchesGame } from './access.js';
-import { placementFromClasses, resolveBoardFen } from './position.js';
+import { readPlacement, resolveBoardFen } from './position.js';
 import { GameHistory, historyPlies, historyMoves, resultVisible, replayMoves } from './game-data.js';
 import { readSeat, reviewSeats, viewerColor, captureTimes } from './review-data.js';
 import { connectCoach } from './coach.js';
@@ -11,13 +11,19 @@ start();
 
 function mainBoard(route) {
   if (!route) return null;
-  const boards = [...document.querySelectorAll(boardSelector(route))].filter(node => {
-    if (!matchesGame(route, node)) return false;
+  const boards = [];
+  for (const node of document.querySelectorAll(boardSelector(route))) {
+    if (!matchesGame(route, node) || !node.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
     const rect = node.getBoundingClientRect();
-    return rect.width >= 160 && Math.abs(rect.width - rect.height) < 5 &&
-      getComputedStyle(node).visibility === 'visible';
-  });
-  return boards.length === 1 ? boards[0] : null;
+    if (rect.width < 160 || Math.abs(rect.width - rect.height) > 5 || rect.bottom <= 0 ||
+        rect.right <= 0 || rect.top >= innerHeight || rect.left >= innerWidth) continue;
+    boards.push({ node, width: rect.width, main: !!node.closest('#board-layout-chessboard') });
+  }
+  // Ignore previews. If two boards are equally plausible, wait for the transition.
+  boards.sort((a,b) => Number(b.main) - Number(a.main) || b.width - a.width);
+  const [first, second] = boards;
+  if (second && first.main === second.main && first.width - second.width < 5) return null;
+  return first?.node ?? null;
 }
 
 function siteFen(board) {
@@ -32,21 +38,41 @@ function siteFen(board) {
 function start() {
   let board, route, history, seen, flipped, frame, preferences, showing = [];
   let finished = false, review = null, seats;
+  let turn = null, side = null, phase = 'off';
   const overlay = document.createElement('div');
   overlay.id = 'chessbestmove-overlay';
-  overlay.style.cssText = 'all:initial;display:block;position:fixed;pointer-events:none;z-index:9';
+  overlay.style.cssText = 'all:initial;display:block;position:fixed;pointer-events:none;z-index:2147483646';
   const shadow = overlay.attachShadow({ mode: 'open' });
-  const coach = connectCoach(({ settings, moves }) => {
+  const coach = connectCoach(({ settings, moves, phase: next }) => {
     preferences = settings;
+    phase = next;
     showing = moves;
     paint();
     schedule();
   }, live);
 
+  function selectedColor() {
+    return preferences?.autoColor ? side ?? preferences.color : preferences?.color;
+  }
+
+  // Diagnostics are tab-local. No board, player names, game URL or move history.
+  chrome.runtime.onMessage.addListener((message, sender, reply) => {
+    if (message?.type !== 'cbm-status' || sender.id !== chrome.runtime.id ||
+        sender.url !== chrome.runtime.getURL('popup.html')) return;
+    let current = phase;
+    if (!route) current = 'lobby';
+    else if (!board) current = 'board';
+    else if (finished) current = 'ended';
+    else if (!preferences?.enabled) current = 'off';
+    else if (!canCoach(route, preferences.humanConfirmed)) current = 'confirm';
+    else if (!turn) current = 'position';
+    reply({ phase: current, color: selectedColor(), side, turn, count: overlay.isConnected ? showing.length : 0 });
+  });
+
   function live(details) {
     const current = gameRoute(location.href);
     if (!current || !board?.isConnected || finished || route?.key !== current.key) return false;
-    return matchesGame(current, board) && canCoach(current, preferences?.humanConfirmed, details) && !resultVisible();
+    return matchesGame(current, board) && canCoach(current, preferences?.humanConfirmed, details) && !resultVisible(current.id);
   }
 
   function align() {
@@ -55,7 +81,8 @@ function start() {
     Object.assign(overlay.style, {
       left: x + 'px', top: y + 'px', width: width + 'px', height: height + 'px',
     });
-    if (!overlay.isConnected) document.body.append(overlay);
+    const parent = document.fullscreenElement ?? document.body;
+    if (overlay.parentElement !== parent) parent.append(overlay);
   }
 
   function paint() {
@@ -73,7 +100,7 @@ function start() {
   }
 
   function reset() {
-    seen = review = null;
+    turn = side = seen = review = null;
     seats = undefined;
     finished = false;
     history = new GameHistory();
@@ -93,8 +120,10 @@ function start() {
       route = nextRoute;
       reset();
       if (board) {
-        mutations.observe(board, { subtree: true, childList: true, attributes: true,
-          attributeFilter: ['id', 'class', 'fen', 'data-fen', 'orientation', 'flipped', 'data-game-id'] });
+        const options = { subtree: true, childList: true, attributes: true,
+          attributeFilter: ['id', 'class', 'hidden', 'fen', 'data-fen', 'orientation', 'flipped', 'data-game-id'] };
+        mutations.observe(board, options);
+        if (board.shadowRoot) mutations.observe(board.shadowRoot, options);
         for (const region of document.querySelectorAll('#board-layout-sidebar, #board-layout-player-top, #board-layout-player-bottom, #board-layout-chessboard')) {
           mutations.observe(region, { subtree: true, childList: true, characterData: true });
         }
@@ -109,22 +138,25 @@ function start() {
       paint();
     }
 
-    const ended = resultVisible();
-    const nodes = [...board.querySelectorAll('.piece:not(.ghost)')];
-    const placement = placementFromClasses(nodes.map(piece => piece.getAttribute('class') || ''));
-    const plies = historyPlies();
+    const ended = resultVisible(route.id);
+    const placement = readPlacement(board);
+    const plies = historyPlies(route.id);
     const moves = historyMoves(plies);
     if (finished && !ended && !moves.length && placement === DEFAULT_POSITION.split(' ')[0]) reset();
     const top = readSeat('top'), bottom = readSeat('bottom');
     seats = reviewSeats(top, bottom, flipped, seats);
+    side = viewerColor(seats);
+    const color = selectedColor();
     const eligible = preferences.enabled && canCoach(route, preferences.humanConfirmed);
     const raw = eligible && !ended ? siteFen(board) : null;
-    const signature = JSON.stringify([raw, placement, nodes.length, moves, eligible, ended]);
+    const signature = JSON.stringify([raw, placement, moves, eligible, ended, color]);
     if (seen === signature) return align();
-    const record = history.capture(placement, moves);
+    const record = placement ? history.capture(placement, moves)
+      : moves.length && (ended || raw) ? replayMoves(moves) ?? replayMoves(moves, true) : null;
 
     if (ended || record?.terminal || finished) {
       finished = true;
+      turn = null;
       coach.setPosition(null);
       overlay.remove();
       const complete = ended && moves.length > (record?.moves.length ?? 0)
@@ -132,21 +164,24 @@ function start() {
       if (complete?.moves.length && (!review || complete.moves.length > review.moves.length)) review = complete;
       if (review) captureTimes(review, plies);
       showReview(review, route.key, () => ({
-        players: seats.players, viewer: viewerColor(seats), times: captureTimes(review, historyPlies()),
+        players: seats.players, viewer: viewerColor(seats), times: captureTimes(review, historyPlies(route.id)),
       }));
       seen = signature;
       return;
     }
 
     const fen = eligible ? resolveBoardFen(placement, raw, record?.fen) : null;
+    turn = fen?.split(' ')[1] ?? null;
     // While pieces are animating or the move list lags, suspend and retry.
     seen = signature;
-    coach.setPosition(fen, fen ? route : null, fen ? record?.moves.at(-1) : undefined);
+    coach.setPosition(fen, fen ? route : null, fen ? record?.moves.at(-1) : undefined, fen ? color : undefined);
     if (record && plies.length) captureTimes(record, plies);
   }
 
   window.addEventListener('scroll', align, true);
   window.addEventListener('resize', schedule);
+  document.addEventListener('fullscreenchange', schedule);
+  document.addEventListener('visibilitychange', schedule);
   window.addEventListener('popstate', sync);
   window.navigation?.addEventListener('currententrychange', sync);
   window.addEventListener('pagehide', reset);

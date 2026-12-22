@@ -1,10 +1,13 @@
-export const defaults = { enabled: false, color: 'w', personality: 'default', language: 'pt', humanConfirmed: false };
+export const defaults = {
+  enabled: false, color: 'w', autoColor: true, personality: 'default', language: 'pt', humanConfirmed: false,
+};
 export const profiles = ['default', 'sacrifice', 'noob', 'tricky'];
 
 function normalize(raw) {
   return {
     enabled: raw.enabled === true,
     color: raw.color === 'b' ? 'b' : 'w',
+    autoColor: raw.autoColor === true,
     personality: profiles.includes(raw.personality) ? raw.personality : 'default',
     language: raw.language === 'en' ? 'en' : 'pt',
     humanConfirmed: raw.humanConfirmed === true,

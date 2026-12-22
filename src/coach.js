@@ -1,44 +1,77 @@
 import { watchSettings, setSettings } from './settings.js';
 import { canCoach, gameRoute } from './access.js';
 
+const retryDelays = [250, 900];
+const responseTimeout = 6500; // Longer than the engine's five-second deadline.
+
 export function connectCoach(render, stillEligible = () => true) {
-  let settings, position = null, target, previousMove, active, generation = 0;
+  let settings, position = null, target, previousMove, playerColor, active, timer, generation = 0;
   const studio = location.href === chrome.runtime.getURL('studio.html');
   const allowed = () => studio || (canCoach(gameRoute(location.href), settings.humanConfirmed, target) && stillEligible(target));
-  const show = (pt, en, moves = []) => render({ settings, moves, status: settings.language === 'en' ? en : pt });
+  const show = (phase, pt, en, moves = []) => render({
+    settings, phase, moves, status: settings.language === 'en' ? en : pt,
+  });
 
-  async function update() {
-    const request = ++generation;
-    active?.disconnect();
+  // Invalidate callbacks before disconnecting. A late ticket or a message from
+  // an earlier position must never replace the current arrows or retry timer.
+  function stop() {
+    ++generation;
+    clearTimeout(timer);
+    const port = active;
     active = null;
-    if (!settings) return;
-    if (!settings.enabled) return show('Sugestões desativadas', 'Hints off');
-    if (!position || !allowed()) return show('Sem posição para analisar', 'No position to analyze');
-    if (position.split(' ')[1] !== settings.color) return show('Aguardando sua vez', 'Waiting for your turn');
+    try { port?.disconnect(); } catch { /* The browser already closed the port. */ }
+  }
 
-    show('Calculando…', 'Calculating…');
+  async function update(attempt = 0, suggestions = []) {
+    stop();
+    const request = generation;
+    if (!settings) return;
+    const color = playerColor ?? settings.color;
+    if (!settings.enabled) return show('off', 'Sugestões desativadas', 'Hints off');
+    if (!position || !allowed()) return show('position', 'Sem posição para analisar', 'No position to analyze');
+    if (position.split(' ')[1] !== color) return show('turn', 'Aguardando sua vez', 'Waiting for your turn');
+
     const failed = () => {
-      if (generation === request) show('Motor indisponível. Reative as sugestões.', 'Engine unavailable. Toggle hints to retry.');
+      if (request !== generation) return;
+      stop();
+      if (!allowed()) return show('position', 'Sem posição para analisar', 'No position to analyze');
+      if (attempt < retryDelays.length) {
+        timer = setTimeout(() => update(attempt + 1, suggestions), retryDelays[attempt]);
+        return;
+      }
+      if (suggestions.length) return show('ready', 'Análise parcial', 'Partial analysis', suggestions);
+      show('error', 'Motor indisponível. Reative as sugestões.', 'Engine unavailable. Toggle hints to retry.');
     };
+    if (!suggestions.length) show('loading', 'Calculando…', 'Calculating…');
+    if (request !== generation) return;
+    timer = setTimeout(failed, responseTimeout);
     try {
-      const ready = await chrome.runtime.sendMessage({ type: 'prepare', target });
-      if (generation !== request || !allowed()) return;
-      if (!ready) return failed();
+      const ticket = await chrome.runtime.sendMessage({ type: 'prepare', target, color });
+      if (generation !== request) return;
+      if (!ticket || !allowed()) return failed();
+      clearTimeout(timer);
+      timer = setTimeout(failed, responseTimeout);
       const port = chrome.runtime.connect({ name: 'analyze' });
       active = port;
       port.onDisconnect.addListener(() => {
         void chrome.runtime.lastError;
-        if (active === port) failed();
-      });
-      port.onMessage.addListener(({ status, statusEn, moves, done }) => {
-        if (request !== generation || !allowed()) return;
-        show(status, statusEn, moves);
-        if (done) {
+        if (request === generation) {
           active = null;
-          port.disconnect();
+          failed();
         }
       });
-      port.postMessage({ fen: position, personality: settings.personality, color: settings.color, previousMove, ticket: ready });
+      port.onMessage.addListener(({ status, statusEn, moves, done } = {}) => {
+        if (request !== generation) return;
+        if (!allowed()) return failed();
+        if (!Array.isArray(moves) || !moves.length) {
+          if (done) failed();
+          return;
+        }
+        suggestions = moves;
+        if (done) stop();
+        show('ready', status, statusEn, suggestions);
+      });
+      port.postMessage({ fen: position, personality: settings.personality, color, previousMove, ticket });
     } catch {
       failed();
     }
@@ -50,11 +83,13 @@ export function connectCoach(render, stillEligible = () => true) {
   });
   return {
     setSettings,
-    setPosition(fen, details = studio ? { kind: 'studio' } : null, lastMove) {
-      if (position === fen && previousMove === lastMove && target?.key === details?.key &&
+    setPosition(fen, details = studio ? { kind: 'studio' } : null, lastMove, color) {
+      const override = !studio && (color === 'w' || color === 'b') ? color : undefined;
+      if (position === fen && previousMove === lastMove && playerColor === override && target?.key === details?.key &&
           target?.kind === details?.kind) return;
       position = fen;
       previousMove = lastMove;
+      playerColor = override;
       target = details;
       update();
     },

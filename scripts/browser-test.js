@@ -104,7 +104,7 @@ async function botTests(url) {
   const popup = await context.newPage();
   await popup.goto(url + 'popup.html');
   await popup.locator('input[value=tricky]:checked').waitFor({ state: 'attached' });
-  assert.equal(await popup.isChecked('input[value=b]'), true);
+  assert.equal(await popup.isChecked('input[value=auto]'), true);
   assert.equal(await popup.getAttribute('#studio', 'href'), url + 'studio.html');
   await popup.getByText('Brancas').click();
   await popup.locator('body').screenshot({ path: 'artifacts/painel.png', animations: 'disabled' });

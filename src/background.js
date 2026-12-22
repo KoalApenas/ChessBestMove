@@ -28,19 +28,21 @@ async function prepareEngine() {
   await creating;
 }
 
-async function prepare(sender, target) {
+async function prepare(sender, target, color) {
   const settings = await chrome.storage.local.get(defaults);
   if (settings.enabled !== true || !allowRequest(sender, target, settings.humanConfirmed)) return false;
+  if (color !== 'b' && color !== 'w') return false;
+  if ((!settings.autoColor || target.kind === 'studio') && color !== settings.color) return false;
   await prepareEngine();
   return chrome.runtime.sendMessage({
     type: 'authorize', documentId: sender.documentId, target,
-    color: settings.color, personality: settings.personality, humanConfirmed: settings.humanConfirmed,
+    color, personality: settings.personality, humanConfirmed: settings.humanConfirmed,
   });
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (!allowedSender(sender)) return;
-  if (message?.type === 'prepare') prepare(sender, message.target).then(respond, () => respond(false));
+  if (message?.type === 'prepare') prepare(sender, message.target, message.color).then(respond, () => respond(false));
   else if (message?.type === 'review') openReview(message.game).then(respond, () => respond(false));
   else return;
   return true;

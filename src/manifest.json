@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ChessBestMove",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "minimum_chrome_version": "116",
   "description": "Treino de xadrez e revisão local de partidas com Stockfish. Quatro estilos, português e inglês.",
   "icons": {
@@ -16,13 +16,13 @@
   "background": { "service_worker": "background.js", "type": "module" },
   "content_scripts": [
     {
-      "matches": ["https://www.chess.com/play", "https://www.chess.com/*/play", "https://www.chess.com/play/*", "https://www.chess.com/*/play/*", "https://www.chess.com/game/*", "https://www.chess.com/*/game/*", "https://www.chess.com/live", "https://www.chess.com/*/live"],
+      "matches": ["https://www.chess.com/", "https://www.chess.com/home*", "https://www.chess.com/*/home*", "https://www.chess.com/play*", "https://www.chess.com/*/play*", "https://www.chess.com/game/*", "https://www.chess.com/*/game/*", "https://www.chess.com/live*", "https://www.chess.com/*/live*"],
       "js": ["board-reader.js"],
       "world": "MAIN",
       "run_at": "document_start"
     },
     {
-      "matches": ["https://www.chess.com/play", "https://www.chess.com/*/play", "https://www.chess.com/play/*", "https://www.chess.com/*/play/*", "https://www.chess.com/game/*", "https://www.chess.com/*/game/*", "https://www.chess.com/live", "https://www.chess.com/*/live"],
+      "matches": ["https://www.chess.com/", "https://www.chess.com/home*", "https://www.chess.com/*/home*", "https://www.chess.com/play*", "https://www.chess.com/*/play*", "https://www.chess.com/game/*", "https://www.chess.com/*/game/*", "https://www.chess.com/live*", "https://www.chess.com/*/live*"],
       "js": ["content.js"],
       "run_at": "document_idle"
     }
