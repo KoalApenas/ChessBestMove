@@ -52,6 +52,7 @@ export async function liveBoardTest(context, popup, pieceHtml, checkArrows) {
   };
   await status('lobby');
   await tab.evaluate(() => history.pushState({}, '', '/game/live/782'));
+  await tab.evaluate(() => history.replaceState({}, '', '/game/782'));
   assert.match(await status('turn'), /Auto/);
   assert.equal(await tab.locator('#chessbestmove-overlay').count(), 0);
   await popup.locator('label:has([value="auto"])').click();
@@ -60,6 +61,48 @@ export async function liveBoardTest(context, popup, pieceHtml, checkArrows) {
   assert.match(await status('ready'), /2 setas para as pretas/);
   await checkPixels(tab);
   await popup.locator('body').screenshot({path:'artifacts/auto.png', animations:'disabled'});
+  // A direct load starts on the short URL. A subsequent canonicalization
+  // should leave the same overlay and worker session on screen.
+  await tab.reload();
+  await checkArrows(tab, position);
+  await tab.evaluate(() => history.replaceState({}, '', '/game/live/782'));
+  await checkArrows(tab, position);
+  await tab.evaluate(() => history.replaceState({}, '', '/game/782'));
+  await checkArrows(tab, position);
+  assert.match(await status('ready'), /2 setas para as pretas/);
+
+  // A newly paired player with White should see both arrows on the short
+  // URL before either player moves. Aborting must remove them immediately.
+  const start = new Chess();
+  await tab.evaluate(pieces => {
+    history.pushState({}, '', '/play/online');
+    document.querySelector('#board-live').remove();
+    const board = document.querySelector('#board-single');
+    board.classList.remove('flipped');
+    board.innerHTML = pieces;
+    document.querySelector('#board-layout-sidebar').innerHTML =
+      '<wc-simple-move-list class="move-list"></wc-simple-move-list>';
+    for (const side of ['top', 'bottom']) {
+      const clock = document.querySelector('.clock-' + side);
+      clock.className = 'clock-component clock-' + side +
+        (side === 'bottom' ? ' clock-white clock-player-turn' : ' clock-black');
+      clock.textContent = '10:00';
+    }
+  }, pieceHtml(start));
+  await status('lobby');
+  await tab.evaluate(() => history.pushState({}, '', '/game/783'));
+  await checkArrows(tab, start);
+  assert.match(await status('ready'), /2 setas para as brancas/);
+  await checkPixels(tab);
+  await tab.evaluate(() => {
+    document.querySelector('wc-simple-move-list').innerHTML = '<div class="result-row">1/2-1/2</div>';
+    document.body.insertAdjacentHTML('beforeend',
+      '<div class="game-over-modal-title-component">Partida abortada</div>');
+  });
+  await tab.locator('#chessbestmove-overlay').waitFor({state:'detached'});
+  await status('ended');
+  assert.equal(await tab.locator('.main-line-ply').count(), 0);
+  assert.equal(await tab.locator('#chessbestmove-overlay').count(), 0);
   await tab.close();
   await popup.locator('label:has([value="w"])').click();
   await popup.locator('input[value=w]:checked').waitFor({state:'attached'});

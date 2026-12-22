@@ -30,6 +30,24 @@ test('human hints require explicit consent regardless of URL parameters, rating 
   }
 });
 
+test('the short live URL preserves the match identity and the human opt-in', () => {
+  const base = 'https://www.chess.com';
+  const long = gameRoute(base + '/game/live/812345678901');
+  for (const path of ['/game/812345678901', '/pt-BR/game/812345678901/?flip=true', '/es/game/812345678901#board']) {
+    const current = gameRoute(base + path);
+    assert.deepEqual(current, long);
+    assert.equal(canCoach(current, false), false);
+    assert.equal(canCoach(current, true, long), true);
+    assert.equal(canCoach(current, true, gameRoute(base + '/game/812345678902')), false);
+    assert.equal(canCoach(current, true, gameRoute(base + '/game/daily/812345678901')), false);
+  }
+  for (const path of ['/game/0', '/game/01', '/game/?x=1', '/game//123',
+    '/game/123/extra', '/analysis/game/123', '/game/123abc', '/game/123456789012345678901']) {
+    assert.equal(gameRoute(base + path), null);
+  }
+  assert.equal(gameRoute('https://example.com/game/123'), null);
+});
+
 test('worker authorization binds confirmation to a matching game, sender and frame', t => {
   globalThis.chrome = { runtime:{ id:'cbm', getURL: page => 'chrome-extension://cbm/' + page } };
   t.after(() => { delete globalThis.chrome; });
@@ -39,6 +57,9 @@ test('worker authorization binds confirmation to a matching game, sender and fra
   assert.equal(allowRequest(sender, target, true),true);
   assert.equal(allowRequest(sender, target, false),false);
   assert.equal(allowRequest(sender, undefined, true),false);
+  sender.tab.url = 'https://www.chess.com/game/987';
+  assert.equal(allowRequest(sender, target, true),true);
+  assert.equal(allowRequest(sender, target, false),false);
   for (const change of [{frameId:1}, {id:'other'}, {url:'https://example.com/'},
     {tab:{url:'https://www.chess.com/game/live/988'}}]) {
     assert.equal(allowRequest({...sender,...change}, target, true),false);

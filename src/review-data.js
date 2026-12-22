@@ -1,4 +1,7 @@
 const opposite = color => color === 'w' ? 'b' : 'w';
+const samePlayer = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+const visible = node => !node.closest('[hidden]') &&
+  node.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
 
 export function displayName(value) {
   if (typeof value !== 'string') return '';
@@ -9,30 +12,41 @@ export function displayName(value) {
 export function readSeat(side) {
   const region = document.querySelector('#board-layout-player-' + side);
   if (!region) return {};
-  const user = region.querySelector('.cc-user-username-component, .user-username-component, [data-username]') ??
-    region.querySelector('.bot-name, .player-name');
-  const color = region.querySelector('.clock-black, .player-black') ? 'b'
-    : region.querySelector('.clock-white, .player-white') ? 'w' : null;
+  const firstVisible = selector => [...region.querySelectorAll(selector)].find(visible);
+  const user = firstVisible('.cc-user-username-component, .user-username-component, [data-username]') ??
+    firstVisible('.bot-name, .player-name');
+  // An inactive clock can stay mounted when Chess.com swaps the seats.
+  const clocks = [...region.querySelectorAll('.clock-black, .clock-white')].filter(visible);
+  const clock = clocks.find(node => node.classList.contains('clock-' + side)) ??
+    clocks.find(node => !node.matches('.clock-top, .clock-bottom'));
+  const player = clock ?? firstVisible('.player-black, .player-white');
+  const color = !player ? null : player.matches('.clock-black, .player-black') ? 'b' : 'w';
   const self = '[data-is-self="true"], .player-self, .player-you';
   return {
     name: displayName(user?.getAttribute('data-username') || user?.textContent),
-    color, self: region.matches(self) || !!region.querySelector(self),
+    color, self: region.matches(self) || !!firstVisible(self),
   };
 }
 
 // An explicit identity wins over orientation. Once observed, keep following
 // that player if the board and player strips swap places during the game.
 export function reviewSeats(top, bottom, flipped, previous = {}) {
-  const knownColor = bottom.name && ['w', 'b'].find(color => previous.players?.[color] === bottom.name);
+  const knownColor = ['w', 'b'].find(color => samePlayer(previous.players?.[color], bottom.name));
   const lower = bottom.color || (top.color && opposite(top.color)) || knownColor || (flipped ? 'b' : 'w');
   const upper = opposite(lower);
   const players = { ...previous.players };
   if (bottom.name) players[lower] = bottom.name;
   if (top.name) players[upper] = top.name;
   const self = top.self ? upper : bottom.self ? lower : null;
+  // A name can appear before the first clock. When the clock corrects
+  // that tentative assignment, discard the stale copy on the other side.
+  if (samePlayer(players.w, players.b)) {
+    const current = self || (bottom.name ? lower : upper);
+    delete players[opposite(current)];
+  }
   const identity = self ? players[self] : previous.identity || bottom.name;
-  const viewer = self || (identity && top.name === identity ? upper
-    : identity && bottom.name === identity ? lower : identity && previous.viewer || lower);
+  const viewer = self || (samePlayer(players[upper], identity) ? upper
+    : samePlayer(players[lower], identity) ? lower : identity && previous.viewer || lower);
   return { players, viewer, identity };
 }
 

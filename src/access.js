@@ -4,8 +4,13 @@ export function gameRoute(url) {
     if (origin !== 'https://www.chess.com') return null;
     const path = pathname.replace(/^\/[a-z]{2,3}(?:-[A-Za-z]{2,4})?(?=\/)/, '');
     if (/^\/play\/computer(?:\/[A-Za-z0-9_-]+)?\/?$/.test(path)) return { kind: 'bot', key: path };
-    const match = /^\/game\/(live|daily|computer)\/([1-9]\d{0,19})\/?$/.exec(path);
-    if (match) return { kind: match[1], id: match[2], key: match[1] + '/' + match[2] };
+    // Chess.com can replace /game/live/<id> with /game/<id> while the
+    // same game is running. All extension contexts must keep the same key.
+    const match = /^\/game\/(?:(live|daily|computer)\/)?([1-9]\d{0,19})\/?$/.exec(path);
+    if (match) {
+      const [, kind = 'live', id] = match;
+      return { kind, id, key: kind + '/' + id };
+    }
   } catch {
     // An unrecognized document cannot start an analysis.
   }

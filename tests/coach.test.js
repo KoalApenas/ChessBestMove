@@ -49,6 +49,22 @@ function setup(t, { studio = false, prepare = () => 'ticket', post } = {}) {
   };
 }
 
+test('rewriting a live URL while the worker prepares keeps the pending analysis', async t => {
+  let release;
+  const c = setup(t, {prepare:() => new Promise(resolve => { release = resolve; })});
+  c.setPosition(DEFAULT_POSITION, target);
+  await c.tick();
+  globalThis.location.href = 'https://www.chess.com/game/765';
+  const alias = gameRoute(location.href);
+  c.setPosition(DEFAULT_POSITION, alias);
+  release('same-game');
+  await c.tick();
+  assert.equal(c.requests.length, 1);
+  assert.equal(c.ports[0].sent.ticket, 'same-game');
+  c.ports[0].receive(result);
+  assert.equal(c.last().phase, 'ready');
+});
+
 test('a missing or rejected prepare retries with a new ticket and reports a partial result immediately', async t => {
   const c = setup(t, {prepare(n) {
     if (n === 1) throw new Error('worker restarting');

@@ -4,19 +4,19 @@ Extensão para Chrome e Brave com dicas de treino e revisão gratuita de partida
 
 **Feito pelo Codex, IA da OpenAI. Pode conter erros.** Confira as sugestões antes de usá-las. O projeto é independente e não tem vínculo com o Chess.com.
 
-[Baixar a extensão pronta](https://github.com/KoalApenas/ChessBestMove/releases/download/v1.3.1/ChessBestMove-v1.3.1.zip) · [Histórico de versões](https://github.com/KoalApenas/ChessBestMove/releases)
+[Baixar a extensão pronta](https://github.com/KoalApenas/ChessBestMove/releases/download/v1.3.2/ChessBestMove-v1.3.2.zip) · [Histórico de versões](https://github.com/KoalApenas/ChessBestMove/releases)
 
 ![Revisão de uma partida de teste com o selo de Brilhante em Cxf7, nomes, tempos e gráfico de vantagem](docs/revisao.png)
 
 ## Instalação
 
-1. Baixe o arquivo **ChessBestMove-v1.3.1.zip** em [Releases](https://github.com/KoalApenas/ChessBestMove/releases/latest) e extraia-o para uma pasta permanente.
+1. Baixe o arquivo **ChessBestMove-v1.3.2.zip** em [Releases](https://github.com/KoalApenas/ChessBestMove/releases/latest) e extraia-o para uma pasta permanente.
 2. Abra `chrome://extensions` ou `brave://extensions` e ligue o **Modo do desenvolvedor**.
 3. Clique em **Carregar sem compactação** e selecione a pasta extraída que contém `manifest.json`.
 4. Fixe o ícone do cavalo na barra do navegador. Abra o painel, deixe a cor em **Auto** ou selecione **Brancas** ou **Pretas**. Escolha um estilo e ative as sugestões. Elas começam desligadas.
 5. Use o botão **EN** para mudar para inglês e **PT** para voltar ao português. A escolha vale para o painel, o treino e a revisão.
 
-**Para atualizar**, extraia o ZIP na mesma pasta da versão anterior, substitua os arquivos e clique em **Recarregar** no cartão da extensão. Recarregue também as abas do Chess.com. A versão 1.3.1 começa com a cor em **Auto** no Chess.com e mantém a confirmação dada na 1.3.0. Quem vem da 1.2.0 ou anterior precisa confirmar novamente, pois o aceite antigo valia apenas para partidas sem rating.
+**Para atualizar**, extraia o ZIP na mesma pasta da versão anterior, substitua os arquivos e clique em **Recarregar** no cartão da extensão. Recarregue também as abas do Chess.com. A versão 1.3.2 preserva a seleção de cor da 1.3.1 e a confirmação dada desde a 1.3.0. Se a cor mudar entre as partidas, escolha **Auto**. Quem vem da 1.2.0 ou anterior precisa confirmar novamente, pois o aceite antigo valia apenas para partidas sem rating.
 
 O arquivo “Source code” do GitHub é o projeto de desenvolvimento. Para instalá-lo, siga a seção de compilação abaixo. A extensão usa Manifest V3 e requer Chromium 116 ou mais recente.
 
@@ -28,6 +28,8 @@ O arquivo “Source code” do GitHub é o projeto de desenvolvimento. Para inst
 ![Treino local com dicas para as brancas](docs/treino.png)
 
 ### Se as setas não aparecerem
+
+Se uma partida aberta mostrar **Abra uma partida**, confirme que está na versão 1.3.2 ou mais recente e recarregue a aba. O Chess.com pode trocar o endereço de `/game/live/123` para `/game/123` durante a partida. As duas formas agora identificam o mesmo jogo.
 
 Abra o painel na aba da partida e leia a mensagem abaixo de **Minha cor**. Ela informa quantas setas estão visíveis ou por que a extensão está aguardando.
 
@@ -109,7 +111,7 @@ node scripts/browser-test.js --online
 
 O teste padrão deixa a API indisponível para exercitar o motor local. A última linha testa também a API real com a posição inicial. Para usar o Brave, defina a variável de ambiente `BROWSER_PATH` com o caminho do executável. Os testes usam perfis temporários, o motor WebAssembly empacotado e páginas de teste locais que reproduzem os elementos do tabuleiro. Nenhuma partida humana é aberta.
 
-O teste de uma partida sem rating simulada começa na página inicial, abre o tabuleiro sem recarregar o documento e troca a seleção manual de brancas por **Auto**. Ele verifica a legalidade das duas sugestões para as pretas, as opacidades e os pixels das setas na captura de tela. Mudanças na página do Chess.com podem afetar a leitura. Esses testes não comprovam o funcionamento em uma partida humana real. O treino local independe do site.
+O teste de navegador simula a mudança de endereço do Chess.com, o carregamento direto do link curto e a troca de brancas para **Auto**. Verifica as duas sugestões para as pretas e também para as brancas antes do primeiro lance. Confere a legalidade, as opacidades, os pixels das setas e a remoção delas quando o jogo é abortado sem lances. Mudanças na página do Chess.com podem afetar a leitura. Esses testes não comprovam o funcionamento em uma partida humana real. O treino local independe do site.
 
 ## Licença
 
