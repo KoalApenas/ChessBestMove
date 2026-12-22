@@ -4,19 +4,19 @@ Extensão para Chrome e Brave com dicas de treino e revisão gratuita de partida
 
 **Feito pelo Codex, IA da OpenAI. Pode conter erros.** Confira as sugestões antes de usá-las. O projeto é independente e não tem vínculo com o Chess.com.
 
-[Baixar a extensão pronta](https://github.com/KoalApenas/ChessBestMove/releases/download/v1.3.2/ChessBestMove-v1.3.2.zip) · [Histórico de versões](https://github.com/KoalApenas/ChessBestMove/releases)
+[Baixar a extensão pronta](https://github.com/KoalApenas/ChessBestMove/releases/download/v1.3.3/ChessBestMove-v1.3.3.zip) · [Histórico de versões](https://github.com/KoalApenas/ChessBestMove/releases)
 
 ![Revisão de uma partida de teste com o selo de Brilhante em Cxf7, nomes, tempos e gráfico de vantagem](docs/revisao.png)
 
 ## Instalação
 
-1. Baixe o arquivo **ChessBestMove-v1.3.2.zip** em [Releases](https://github.com/KoalApenas/ChessBestMove/releases/latest) e extraia-o para uma pasta permanente.
+1. Baixe o arquivo **ChessBestMove-v1.3.3.zip** em [Releases](https://github.com/KoalApenas/ChessBestMove/releases/latest) e extraia-o para uma pasta permanente.
 2. Abra `chrome://extensions` ou `brave://extensions` e ligue o **Modo do desenvolvedor**.
 3. Clique em **Carregar sem compactação** e selecione a pasta extraída que contém `manifest.json`.
 4. Fixe o ícone do cavalo na barra do navegador. Abra o painel, deixe a cor em **Auto** ou selecione **Brancas** ou **Pretas**. Escolha um estilo e ative as sugestões. Elas começam desligadas.
 5. Use o botão **EN** para mudar para inglês e **PT** para voltar ao português. A escolha vale para o painel, o treino e a revisão.
 
-**Para atualizar**, extraia o ZIP na mesma pasta da versão anterior, substitua os arquivos e clique em **Recarregar** no cartão da extensão. Recarregue também as abas do Chess.com. A versão 1.3.2 preserva a seleção de cor da 1.3.1 e a confirmação dada desde a 1.3.0. Se a cor mudar entre as partidas, escolha **Auto**. Quem vem da 1.2.0 ou anterior precisa confirmar novamente, pois o aceite antigo valia apenas para partidas sem rating.
+**Para atualizar**, extraia o ZIP na mesma pasta da versão anterior, substitua os arquivos e clique em **Recarregar** no cartão da extensão. Recarregue também as abas do Chess.com. A versão 1.3.3 preserva a seleção de cor da 1.3.1 e a confirmação dada desde a 1.3.0. Se a cor mudar entre as partidas, escolha **Auto**. Quem vem da 1.2.0 ou anterior precisa confirmar novamente, pois o aceite antigo valia apenas para partidas sem rating.
 
 O arquivo “Source code” do GitHub é o projeto de desenvolvimento. Para instalá-lo, siga a seção de compilação abaixo. A extensão usa Manifest V3 e requer Chromium 116 ou mais recente.
 
@@ -37,6 +37,8 @@ Abra o painel na aba da partida e leia a mensagem abaixo de **Minha cor**. Ela i
 - **Aguardando a vez** indica que o outro lado joga agora. Se já for a sua vez e o painel indicar outra cor, selecione **Auto** ou corrija a seleção manual.
 - Se a posição estiver indisponível, abra **Lances** e aguarde o fim da animação. Se o painel não detectar o tabuleiro, indicar falha no motor ou não exibir uma mensagem na aba da partida, recarregue essa aba. Confira também se a extensão tem acesso ao Chess.com.
 
+Se o site indicar **Partida abortada** antes do primeiro lance, o painel informa quantas setas a extensão conseguiu detectar na posição inicial. Essa verificação exige a aba em primeiro plano e as setas dentro da área visível. A contagem fica só na memória da aba e se perde ao recarregar ou mudar de partida. **Sem setas registradas** significa que a extensão não conseguiu confirmar a exibição. O diagnóstico não recupera dados de versões anteriores.
+
 ### Contra pessoas · Sem filtro de rating
 
 **Risco de encerramento da conta.** A [política de fair play do Chess.com](https://www.chess.com/legal/fair-play) proíbe ajuda de motores contra pessoas, inclusive sem rating e com a concordância do amigo. Use as dicas no treino local ou [contra bots](https://support.chess.com/en/articles/8614091-how-can-i-play-against-the-chess-com-bots) para treinar dentro das regras. A revisão pode ser usada depois do resultado com as dicas desligadas.
@@ -51,7 +53,7 @@ O modo **Contra pessoas** começa desligado. Reserve-o para experimentos privado
 
 ### Revisar grátis
 
-Ao detectar o fim da partida, a extensão exibe **Revisar grátis** no canto inferior direito, mesmo com as dicas desligadas. Funciona em partidas terminadas com ou sem rating, contra bots e no treino local. O Stockfish 18 Lite analisa os lances no dispositivo, sem consumir uma revisão paga nem enviar a partida para uma API. A extensão precisa do histórico de lances. Se estiver oculto, abra a aba **Lances**. Partidas abortadas sem lances e variantes com posições iniciais especiais não têm revisão garantida.
+Ao detectar o fim da partida, a extensão exibe **Revisar grátis** no canto inferior direito, mesmo com as dicas desligadas. Funciona em partidas terminadas com ou sem rating, contra bots e no treino local. O Stockfish 18 Lite analisa os lances no dispositivo, sem consumir uma revisão paga nem enviar a partida para uma API. A extensão precisa do histórico de lances. Se estiver oculto, abra a aba **Lances**. Quando a extensão reconhece uma partida abortada sem lances, ela oculta o botão de revisão. Variantes com posições iniciais especiais não têm revisão garantida.
 
 - A revisão coloca sua cor na parte de baixo. Os nomes aparecem junto ao tabuleiro e nas colunas de **Resumo** e **Lances**. A extensão usa a identificação do jogador e as cores dos relógios quando disponíveis. Se a página não identificar a conta, assume que o jogador inicialmente na parte inferior é você. No treino local, vale a cor selecionada ao abrir a revisão. Use **F** para virar.
 - Clique em **Reproduzir** ou pressione **K** para assistir aos lances. O mesmo controle pausa a partida. No fim, pressione novamente para assistir desde o início. Para ir a um lance, clique no gráfico, na lista ou use as teclas de direção.
@@ -111,7 +113,7 @@ node scripts/browser-test.js --online
 
 O teste padrão deixa a API indisponível para exercitar o motor local. A última linha testa também a API real com a posição inicial. Para usar o Brave, defina a variável de ambiente `BROWSER_PATH` com o caminho do executável. Os testes usam perfis temporários, o motor WebAssembly empacotado e páginas de teste locais que reproduzem os elementos do tabuleiro. Nenhuma partida humana é aberta.
 
-O teste de navegador simula a mudança de endereço do Chess.com, o carregamento direto do link curto e a troca de brancas para **Auto**. Verifica as duas sugestões para as pretas e também para as brancas antes do primeiro lance. Confere a legalidade, as opacidades, os pixels das setas e a remoção delas quando o jogo é abortado sem lances. Mudanças na página do Chess.com podem afetar a leitura. Esses testes não comprovam o funcionamento em uma partida humana real. O treino local independe do site.
+O teste de navegador simula a mudança de endereço do Chess.com, o carregamento direto do link curto e a troca de brancas para **Auto**. Verifica as duas sugestões para as pretas e também para as brancas antes do primeiro lance. Confere a legalidade, as opacidades, os pixels das setas e a remoção delas quando o jogo é abortado sem lances. O teste também confere a contagem após o encerramento, a troca de partida e o caso em que a página deixa as setas transparentes. Mudanças na página do Chess.com podem afetar a leitura. Esses testes não comprovam o funcionamento em uma partida humana real. O treino local independe do site.
 
 ## Licença
 

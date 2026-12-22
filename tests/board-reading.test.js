@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_POSITION } from 'chess.js';
 import { readPlacement, resolveBoardFen } from '../src/position.js';
-import { historyPlies, replayMoves, resultVisible } from '../src/game-data.js';
+import { abortVisible, historyPlies, replayMoves, resultVisible } from '../src/game-data.js';
 
 function piece(classes, state = 'active') {
   return {
@@ -98,4 +98,23 @@ test('only complete scores in the current game end live analysis', t => {
   assert.equal(resultVisible('456'), false);
   row.closest = () => ({dataset:{gameId:'456'}});
   assert.ok(resultVisible('456'));
+});
+
+test('a visible abort label is distinct from a draw, an old modal or another game', t => {
+  const label = { textContent:'Partida abortada', closest: () => null, checkVisibility: () => true };
+  sidebar(t, [], [label]);
+  assert.equal(abortVisible('7'), true);
+  for (const title of ['Game Aborted', 'Jogo abortado', 'Aborted game', 'Partida\nabortada']) {
+    label.textContent = title;
+    assert.equal(abortVisible('7'), true);
+  }
+  for (const title of ['½ - ½', 'Empate (½ - ½)', 'Abort game', 'Game over']) {
+    label.textContent = title;
+    assert.equal(abortVisible('7'), false);
+  }
+  label.textContent = 'Partida abortada';
+  label.closest = () => ({dataset:{gameId:'8'}});
+  assert.equal(abortVisible('7'), false);
+  label.checkVisibility = () => false;
+  assert.equal(abortVisible('8'), false);
 });

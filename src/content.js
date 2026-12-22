@@ -1,6 +1,6 @@
 import { boardSelector, gameRoute, canCoach, matchesGame } from './access.js';
 import { readPlacement, resolveBoardFen } from './position.js';
-import { GameHistory, historyPlies, historyMoves, resultVisible, replayMoves } from './game-data.js';
+import { GameHistory, historyPlies, historyMoves, resultVisible, abortVisible, replayMoves } from './game-data.js';
 import { readSeat, reviewSeats, viewerColor, captureTimes } from './review-data.js';
 import { connectCoach } from './coach.js';
 import { drawArrows } from './arrows.js';
@@ -39,6 +39,7 @@ function start() {
   let board, route, history, seen, flipped, frame, preferences, showing = [];
   let finished = false, review = null, seats;
   let turn = null, side = null, phase = 'off';
+  let aborted = false, openingArrows = 0;
   const overlay = document.createElement('div');
   overlay.id = 'chessbestmove-overlay';
   overlay.style.cssText = 'all:initial;display:block;position:fixed;pointer-events:none;z-index:2147483646';
@@ -66,7 +67,8 @@ function start() {
     else if (!preferences?.enabled) current = 'off';
     else if (!canCoach(route, preferences.humanConfirmed)) current = 'confirm';
     else if (!turn) current = 'position';
-    reply({ phase: current, color: selectedColor(), side, turn, count: overlay.isConnected ? showing.length : 0 });
+    reply({ phase: current, color: selectedColor(), side, turn, count: overlay.isConnected ? showing.length : 0,
+      ...(aborted && current === 'ended' ? { aborted, openingArrows } : {}) });
   });
 
   function live(details) {
@@ -89,6 +91,23 @@ function start() {
     if (!showing.length || !preferences?.enabled || !board || !live(route)) return overlay.remove();
     drawArrows(shadow, showing, flipped, preferences.language);
     align();
+    // Keep just the verified opening arrow count in this tab. Give the SVG
+    // a paint opportunity and reject detached, replaced and hidden layers.
+    if (route.kind !== 'live' || turn !== 'w' || history.record?.fen !== DEFAULT_POSITION ||
+        openingArrows >= showing.length || document.hidden) return;
+    const svg = shadow.querySelector('svg[data-cbm]');
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!svg?.isConnected || document.hidden || finished || !showing.length ||
+          history.record?.fen !== DEFAULT_POSITION || !live(route)) return;
+      const paths = [...svg.querySelectorAll('[data-move] path')];
+      const visible = paths.filter(path => {
+        if (!path.checkVisibility({checkOpacity:true, checkVisibilityCSS:true})) return false;
+        const box = path.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && box.left >= 0 && box.top >= 0 &&
+          box.right <= innerWidth && box.bottom <= innerHeight;
+      });
+      openingArrows = Math.max(openingArrows, visible.length);
+    }));
   }
 
   const mutations = new MutationObserver(changes => {
@@ -101,6 +120,8 @@ function start() {
 
   function reset() {
     turn = side = seen = review = null;
+    aborted = false;
+    openingArrows = 0;
     seats = undefined;
     finished = false;
     history = new GameHistory();
@@ -142,14 +163,16 @@ function start() {
     const placement = readPlacement(board);
     const plies = historyPlies(route.id);
     const moves = historyMoves(plies);
-    if (finished && !ended && !moves.length && placement === DEFAULT_POSITION.split(' ')[0]) reset();
+    if (finished && !aborted && !ended && !moves.length && placement === DEFAULT_POSITION.split(' ')[0]) reset();
     const top = readSeat('top'), bottom = readSeat('bottom');
     seats = reviewSeats(top, bottom, flipped, seats);
     side = viewerColor(seats);
     const color = selectedColor();
     const eligible = preferences.enabled && canCoach(route, preferences.humanConfirmed);
     const raw = eligible && !ended ? siteFen(board) : null;
-    const signature = JSON.stringify([raw, placement, moves, eligible, ended, color]);
+    if (!aborted && route.kind === 'live' && ended && !moves.length && !review &&
+        !history.record?.moves.length && abortVisible(route.id)) aborted = true;
+    const signature = JSON.stringify([raw, placement, moves, eligible, ended, color, aborted]);
     if (seen === signature) return align();
     const record = placement ? history.capture(placement, moves)
       : moves.length && (ended || raw) ? replayMoves(moves) ?? replayMoves(moves, true) : null;
@@ -159,6 +182,11 @@ function start() {
       turn = null;
       coach.setPosition(null);
       overlay.remove();
+      if (aborted) {
+        hideReview();
+        seen = signature;
+        return;
+      }
       const complete = ended && moves.length > (record?.moves.length ?? 0)
         ? replayMoves(moves) ?? replayMoves(moves, true) : record;
       if (complete?.moves.length && (!review || complete.moves.length > review.moves.length)) review = complete;

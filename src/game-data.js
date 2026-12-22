@@ -6,6 +6,18 @@ const SCORE = /(?<![\p{L}\p{N}/])(?:1\s*[-–—]\s*0|0\s*[-–—]\s*1|(?:½|1\
 const visible = node => node.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
 const owner = node => node.closest('[data-game-id]')?.dataset.gameId;
 
+// A draw score is also used when an unplayed game is aborted. Only an
+// explicit result label can distinguish that case from an ordinary draw.
+export function abortVisible(gameId) {
+  const labels = document.querySelectorAll(MODAL + ', .game-info-tab-result, .game-info-tab-reason');
+  for (const node of labels) {
+    const id = owner(node);
+    if ((id && id !== gameId) || !visible(node)) continue;
+    if (/\b(?:partida abortada|jogo abortado|game aborted|aborted game)\b/i.test(node.textContent.replace(/\s+/g, ' '))) return true;
+  }
+  return false;
+}
+
 // Both the old game and the incoming one may be mounted during navigation.
 // Prefer the matching game, then a populated list over an empty placeholder.
 function activeList(gameId) {

@@ -10,7 +10,7 @@ const status = document.querySelector('#game-status');
 let game;
 document.querySelector('#studio').href = chrome.runtime.getURL('studio.html');
 
-function statusText({ phase, color, turn, count }, mismatch) {
+function statusText({ phase, color, turn, count, aborted, openingArrows }, mismatch) {
   const pieceColor = side => side === 'b' ? text('pretas', 'Black') : text('brancas', 'White');
   const selected = pieceColor(color);
   switch (phase) {
@@ -19,7 +19,12 @@ function statusText({ phase, color, turn, count }, mismatch) {
     case 'lobby': return text('Abra uma partida para ver as dicas.', 'Open a game to see hints.');
     case 'board': return text('Tabuleiro não detectado. Recarregue a partida.', 'Board not found. Reload the game.');
     case 'position': return text('Posição indisponível. Confira a aba Lances.', 'Position unavailable. Check the Moves tab.');
-    case 'ended': return text('Partida encerrada. Revisão disponível.', 'Game over. Review available.');
+    case 'ended': {
+      if (!aborted) return text('Partida encerrada. Revisão disponível.', 'Game over. Review available.');
+      if (!openingArrows) return text('Partida abortada. Sem setas registradas.', 'Game aborted. No arrows recorded.');
+      return text('Partida abortada. ' + openingArrows + (openingArrows === 1 ? ' seta' : ' setas') + ' para as brancas.',
+        'Game aborted. ' + openingArrows + (openingArrows === 1 ? ' arrow' : ' arrows') + ' for White.');
+    }
     case 'turn': {
       if (mismatch && turn) {
         return text('Vez das ' + pieceColor(turn) + '. Dicas para ' + selected + '. Use Auto.',

@@ -94,16 +94,67 @@ export async function liveBoardTest(context, popup, pieceHtml, checkArrows) {
   await checkArrows(tab, start);
   assert.match(await status('ready'), /2 setas para as brancas/);
   await checkPixels(tab);
+  async function abortWithoutMoves(expected, title = 'Partida abortada') {
+    await tab.evaluate(label => {
+      document.querySelector('wc-simple-move-list').innerHTML = '<div class="result-row">1/2-1/2</div>';
+      const modal = document.createElement('div');
+      modal.className = 'game-over-modal-title-component';
+      modal.textContent = label;
+      document.body.append(modal);
+    }, title);
+    await tab.locator('#chessbestmove-overlay').waitFor({state:'detached'});
+    assert.equal(await status('ended'), expected);
+    assert.equal(await tab.locator('.main-line-ply, #chessbestmove-review').count(), 0);
+
+    // Keep the score. Catch even a briefly reattached overlay while the
+    // board and the popup each complete another status check.
+    const reappeared = await tab.evaluate(async () => {
+      const found = [];
+      const observer = new MutationObserver(changes => {
+        for (const change of changes) for (const node of change.addedNodes) {
+          if (node.matches?.('#chessbestmove-overlay, #chessbestmove-review')) found.push(node.id);
+        }
+      });
+      observer.observe(document.body, {childList:true, subtree:true});
+      document.querySelector('.game-over-modal-title-component').remove();
+      await new Promise(resolve => setTimeout(resolve, 1250));
+      observer.disconnect();
+      return found;
+    });
+    assert.deepEqual(reappeared, []);
+    assert.equal(await tab.locator('#chessbestmove-overlay, #chessbestmove-review').count(), 0);
+    assert.equal(await status('ended'), expected);
+  }
+  await abortWithoutMoves('Partida abortada. 2 setas para as brancas.');
+
+  // Reuse the same board and starting position for a different game.
+  // Black has not had a turn, so the previous game's count must be gone.
+  await popup.locator('label:has([value="b"])').click();
+  await popup.locator('input[value=b]:checked').waitFor({state:'attached'});
+  await tab.bringToFront();
   await tab.evaluate(() => {
-    document.querySelector('wc-simple-move-list').innerHTML = '<div class="result-row">1/2-1/2</div>';
-    document.body.insertAdjacentHTML('beforeend',
-      '<div class="game-over-modal-title-component">Partida abortada</div>');
+    document.querySelector('wc-simple-move-list').replaceChildren();
+    history.pushState({}, '', '/game/784');
   });
-  await tab.locator('#chessbestmove-overlay').waitFor({state:'detached'});
-  await status('ended');
-  assert.equal(await tab.locator('.main-line-ply').count(), 0);
+  assert.match(await status('turn'), /Vez das brancas.*pretas/);
   assert.equal(await tab.locator('#chessbestmove-overlay').count(), 0);
-  await tab.close();
+  await abortWithoutMoves('Partida abortada. Sem setas registradas.');
+
+  // A hidden SVG is not evidence that a player could see the arrows.
   await popup.locator('label:has([value="w"])').click();
   await popup.locator('input[value=w]:checked').waitFor({state:'attached'});
+  await popup.click('#language');
+  await popup.locator('html[lang=en]').waitFor({state:'attached'});
+  await tab.bringToFront();
+  await tab.addStyleTag({content:'#chessbestmove-overlay { opacity: 0 !important; }'});
+  await tab.evaluate(() => {
+    document.querySelector('wc-simple-move-list').replaceChildren();
+    history.pushState({}, '', '/game/785');
+  });
+  await checkArrows(tab, start);
+  await status('ready');
+  await abortWithoutMoves('Game aborted. No arrows recorded.', 'Game Aborted');
+  await tab.close();
+  await popup.click('#language');
+  await popup.locator('html[lang="pt-BR"]').waitFor({state:'attached'});
 }
