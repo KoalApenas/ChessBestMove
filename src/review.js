@@ -8,11 +8,12 @@ const byId = id => document.getElementById(id);
 const main = document.querySelector('main');
 const categories = {
   brilliant: ['Brilhante', 'Brilliant', '!!', '#4de7ee'],
-  excellent: ['Excelente', 'Excellent', '!', '#c4adff'],
+  excellent: ['Excelente', 'Great', '!', '#c4adff'],
   tricky: ['Traiçoeiro', 'Tricky', '!?', '#ffadce'],
   best: ['Melhor', 'Best', '★', '#53edbf'],
-  great: ['Ótimo', 'Great', '↑', '#8bc3ff'],
+  great: ['Ótimo', 'Excellent', '↑', '#8bc3ff'],
   good: ['Bom', 'Good', '✓', '#bade90'],
+  book: ['Livro', 'Book', null, '#ebc49a'],
   inaccuracy: ['Impreciso', 'Inaccuracy', '?!', '#f1d566'],
   mistake: ['Erro', 'Mistake', '?', '#ffad64'],
   miss: ['Chance perdida', 'Miss', '×', '#ff957d'],
@@ -53,8 +54,8 @@ const copy = {
   line: ['Linha sugerida', 'Suggested line'],
   accuracy: ['Precisão estimada', 'Est. accuracy'],
   formulaLabel: ['Como calculamos a precisão', 'How we estimate accuracy'],
-  formula: ['Cada lance vale 100 ÷ (1 + perda em peões). A precisão de cada cor é a média de seus lances já analisados.',
-    'Each move scores 100 ÷ (1 + loss in pawns). Each side’s accuracy is the average of its analyzed moves.'],
+  formula: ['Os pontos esperados vão de 0 (derrota) a 1 (vitória), com 0,5 para empate. Cada lance vale 100 ÷ (1 + 5 × perda de pontos esperados). A precisão é a média dos lances analisados de cada cor.',
+    'Expected points range from 0 (loss) to 1 (win), with 0.5 for a draw. Each move scores 100 ÷ (1 + 5 × expected points lost). Accuracy is the average for each side’s analyzed moves.'],
   summary: ['Resumo', 'Summary'],
   moves: ['Lances', 'Moves'],
   category: ['Categoria', 'Category'],
@@ -95,6 +96,18 @@ function scoreLabel(score) {
 function explain(step, color) {
   if (!step) return t(status === 'failed' ? 'failed' : 'pending');
   if (step.san.endsWith('#')) return t('mate') + '.';
+  if (step.category === 'book') {
+    return text('Abertura', 'Opening') + ' · ' + step.book.eco + ' · ' + step.book.name;
+  }
+  if (step.category === 'brilliant' && step.sacrifice) {
+    const { square, capture, counter } = step.sacrifice;
+    if (counter) return text('Se o adversário aceitar o sacrifício com ', 'If the opponent accepts the sacrifice with ') +
+      san(capture) + text(', a resposta ', ', ') + san(counter) +
+      (counter.endsWith('#') ? text(' dá mate.', ' delivers mate.') : text(' ganha material.', ' wins material.'));
+    const opponent = color === 'w' ? text('As pretas', 'Black') : text('As brancas', 'White');
+    return opponent + text(' podem capturar em ', ' can take on ') + square + text(' com ', ' with ') + san(capture)
+      + text('. Mesmo assim, o sacrifício mantém boas chances.', '. The sacrifice still preserves good chances.');
+  }
   const sign = color === 'w' ? 1 : -1;
   if (step.best !== step.move && sign * step.scoreAfter <= -90000 && sign * step.scoreBefore > -90000) {
     return text('Este lance permite um mate forçado. Compare com ', 'This allows a forced mate. Compare with ') + san(step.bestSan) + '.';
@@ -102,15 +115,15 @@ function explain(step, color) {
   if (step.best !== step.move && sign * step.scoreBefore >= 90000 && sign * step.scoreAfter < 90000) {
     return text('Havia um mate forçado começando com ', 'There was a forced mate starting with ') + san(step.bestSan) + '.';
   }
-  if (step.category === 'brilliant') return text('A peça fica exposta, mas a posição se sustenta na análise.', 'The piece is exposed, but the position holds up in analysis.');
+  if (step.category === 'brilliant') return text('O sacrifício mantém boas chances na posição.', 'The sacrifice preserves good chances.');
   if (step.category === 'excellent') return text('A segunda opção do motor era bem mais fraca.', 'The engine’s second choice was much weaker.');
   if (step.category === 'tricky') return text('Este lance cria uma ameaça tática que exige atenção.', 'This move poses a tactical threat that demands care.');
   if (step.best === step.move) return text('O lance coincide com a primeira escolha do motor.', 'This matches the engine’s top choice.');
-  if (step.loss <= 0 || mate(step.scoreBefore) || mate(step.scoreAfter)) {
+  if (step.category === 'best') return text('O motor avalia este lance tão bem quanto ', 'The engine rates this move as highly as ') + san(step.bestSan) + '.';
+  if (step.pointLoss < 0.005 || mate(step.scoreBefore) || mate(step.scoreAfter)) {
     return text('O motor também considera esta opção. Compare as duas posições.', 'Compare the resulting position with the engine’s preferred line.');
   }
-  return text('Perda estimada de ', 'Estimated loss of ') + decimal(step.loss / 100)
-    + (step.loss === 100 ? text(' peão', ' pawn') : text(' peões', ' pawns'))
+  return text('A pontuação esperada caiu ', 'The expected score dropped by ') + decimal(step.pointLoss)
     + text(' em relação a ', ' compared with ') + san(step.bestSan) + '.';
 }
 
@@ -134,6 +147,15 @@ function formatTime(ms, kind) {
   return prefix + ':' + pad(sec % 60) + fraction;
 }
 
+function iconFor(kind) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const icon = document.createElementNS(svg.namespaceURI, 'use');
+  icon.setAttribute('href', '#icon-' + kind);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.append(icon);
+  return svg;
+}
+
 function addTime(host, kind, value) {
   if (!Number.isFinite(value) || value < 0) return;
   const span = document.createElement('span');
@@ -141,12 +163,7 @@ function addTime(host, kind, value) {
   span.dataset[kind + 'Ms'] = value;
   const duration = formatTime(Math.round(value), kind);
   span.ariaLabel = span.title = t(kind) + ' · ' + duration;
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  const icon = document.createElementNS(svg.namespaceURI, 'use');
-  icon.setAttribute('href', '#icon-' + kind);
-  svg.setAttribute('aria-hidden', 'true');
-  svg.append(icon);
-  span.append(svg, duration);
+  span.append(iconFor(kind), duration);
   host.append(span);
 }
 
@@ -209,7 +226,6 @@ function renderBoard(row) {
   if (row.step && last === row.move) {
     const badge = mark(row.step.category);
     badge.classList.add('move-badge');
-    badge.dataset.category = row.step.category;
     byId('board').querySelector('[data-square="' + row.move.slice(2, 4) + '"]').append(badge);
   }
   const arrows = byId('arrows');
@@ -229,9 +245,11 @@ function renderBoard(row) {
 function mark(category) {
   const badge = document.createElement('span');
   badge.className = 'badge';
-  badge.textContent = categories[category][2];
+  badge.dataset.category = category;
+  badge.append(categories[category][2] ?? iconFor(category));
   badge.style.setProperty('--tone', categories[category][3]);
-  badge.title = t(category);
+  badge.role = 'img';
+  badge.ariaLabel = badge.title = t(category);
   return badge;
 }
 
@@ -278,7 +296,9 @@ function buildTables() {
   counts.replaceChildren();
   for (const key of Object.keys(categories)) {
     const tr = counts.insertRow();
-    tr.insertCell().append(mark(key), t(key));
+    const badge = mark(key);
+    badge.setAttribute('aria-hidden', 'true');
+    tr.insertCell().append(badge, t(key));
     for (const color of ['w', 'b']) {
       const button = document.createElement('button');
       button.id = key + '-' + color;
@@ -303,7 +323,7 @@ function renderSummary() {
     counts.set(id, (counts.get(id) || 0) + 1);
     total[color]++;
     // A transparent local estimate, independent of any site's scoring model.
-    sum[color] += 100 / (1 + step.loss / 100);
+    sum[color] += 100 / (1 + 5 * step.pointLoss);
   }
   for (const color of ['w', 'b']) {
     const value = byId('accuracy-' + color);

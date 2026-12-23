@@ -77,7 +77,12 @@ async function launch() {
   opening = openButton.disabled = true;
   try {
     const { startFen, moves } = record;
-    const game = { startFen, moves, ...details?.() };
+    const metadata = details?.();
+    if (metadata === null) {
+      failed = true;
+      return;
+    }
+    const game = { startFen, moves, ...metadata };
     const success = await chrome.runtime.sendMessage({ type: 'review', game });
     if (current === key) failed = !success;
   } catch {

@@ -17,6 +17,11 @@ https://github.com/KoalApenas/ChessBestMove
 * chess.js 1.4.0, de Jeff Hlywa e colaboradores. Licença BSD-2-Clause
   em chess.js-LICENSE.txt no pacote e em
   https://github.com/jhlywa/chess.js/blob/v1.4.0/LICENSE
+* Nomes, códigos ECO e linhas de abertura de lichess-org/chess-openings,
+  disponibilizados sob CC0 1.0. A extensão inclui um índice gerado a partir
+  das tabelas a.tsv a e.tsv pela rotina scripts/generate-opening-book.js.
+  https://github.com/lichess-org/chess-openings/tree/48a8c0e733facfdc9a3723fe882e51ec28014074#copyright
+  https://creativecommons.org/publicdomain/zero/1.0/
 
 ## Serviços externos
 

@@ -5,7 +5,7 @@ import { gameRoute, canCoach, matchesGame, allowRequest } from '../src/access.js
 import { resolveBoardFen } from '../src/position.js';
 import { defaults, setSettings } from '../src/settings.js';
 import { reviewSeats, durationMs, captureTimes } from '../src/review-data.js';
-import { replayMoves, GameHistory } from '../src/game-data.js';
+import { completedGame, replayMoves, GameHistory } from '../src/game-data.js';
 import { validateReview } from '../src/review-store.js';
 
 test('human hints require explicit consent regardless of URL parameters, rating or player labels', () => {
@@ -148,6 +148,30 @@ test('postgame records replay localized moves, reject garbage and distinguish tw
   assert.equal(validateReview({...data,moves:['e2e5']}), null);
   assert.equal(validateReview({...data,moves:[]}), null);
   assert.equal(validateReview({...data,moves:['e2e4q']}), null);
+});
+
+test('the displayed legal archive replaces an older line, even at equal or shorter length', () => {
+  const old = replayMoves(['e4', 'e5', 'Nf3', 'Nc6']);
+  old.times = [{ elapsedMs: 400 }, null, null, null];
+  for (const moves of [['Cf3', 'e6', 'e4'], ['Cf3', 'e6', 'e4', 'd5']]) {
+    const current = replayMoves(moves, true);
+    for (const placement of [current.fen, DEFAULT_POSITION, replayMoves(['Nf3']).fen]) {
+      assert.deepEqual(completedGame(moves, placement.split(' ')[0], old, old), current);
+    }
+    assert.equal(completedGame(moves, old.fen.split(' ')[0], old, old), null);
+  }
+  assert.equal(completedGame(['e4','e5','Nf3','Nc6'], null, old, null), old);
+  assert.equal(completedGame([], null, null, old), old);
+  assert.equal(completedGame(['e5'], null, null, old), null);
+});
+
+test('session ratings must be numeric, plausible and assigned to a color', () => {
+  const game = replayMoves(['e4']);
+  const { startFen, moves } = game;
+  for (const invalid of [-100, 0, 5, 4001, 1600.5, '625', null, {}]) {
+    assert.deepEqual(validateReview({ ...game, ratings:{w:625, b:invalid, other:1710} }),
+      {startFen, moves, ratings:{w:625}});
+  }
 });
 
 test('track legal changes without Moves tab and resynchronize once it returns', () => {

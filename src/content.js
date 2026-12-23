@@ -1,6 +1,6 @@
 import { boardSelector, gameRoute, canCoach, matchesGame } from './access.js';
 import { readPlacement, resolveBoardFen } from './position.js';
-import { GameHistory, historyPlies, historyMoves, resultVisible, abortVisible, replayMoves } from './game-data.js';
+import { GameHistory, historyPlies, historyMoves, resultVisible, abortVisible, replayMoves, completedGame } from './game-data.js';
 import { readSeat, reviewSeats, viewerColor, captureTimes } from './review-data.js';
 import { connectCoach } from './coach.js';
 import { drawArrows } from './arrows.js';
@@ -37,7 +37,7 @@ function siteFen(board) {
 
 function start() {
   let board, route, history, seen, flipped, frame, preferences, showing = [];
-  let finished = false, review = null, seats;
+  let finished = false, review = null, seats, lastResult;
   let turn = null, side = null, phase = 'off';
   let aborted = false, openingArrows = 0;
   const overlay = document.createElement('div');
@@ -163,7 +163,20 @@ function start() {
     const placement = readPlacement(board);
     const plies = historyPlies(route.id);
     const moves = historyMoves(plies);
-    if (finished && !aborted && !ended && !moves.length && placement === DEFAULT_POSITION.split(' ')[0]) reset();
+    // The route can change before either the old board or its sidebar is
+    // unmounted. Don't bind the previous result to the new game or players.
+    const listKey = moves.join(' ');
+    if (lastResult && route.key !== lastResult.key && lastResult.first.deref() === plies[0] &&
+        lastResult.moves === listKey) {
+      coach.setPosition(null);
+      overlay.remove();
+      hideReview();
+      return;
+    }
+    const newLine = moves.length && lastResult?.key === route.key &&
+      listKey !== lastResult.moves && !lastResult.moves.startsWith(listKey + ' ');
+    if (finished && !aborted && !ended &&
+        (newLine || (!moves.length && placement === DEFAULT_POSITION.split(' ')[0]))) reset();
     const top = readSeat('top'), bottom = readSeat('bottom');
     seats = reviewSeats(top, bottom, flipped, seats);
     side = viewerColor(seats);
@@ -174,7 +187,8 @@ function start() {
         !history.record?.moves.length && abortVisible(route.id)) aborted = true;
     const signature = JSON.stringify([raw, placement, moves, eligible, ended, color, aborted]);
     if (seen === signature) return align();
-    const record = placement ? history.capture(placement, moves)
+    const record = (ended || finished) && moves.length ? history.record
+      : placement ? history.capture(placement, moves)
       : moves.length && (ended || raw) ? replayMoves(moves) ?? replayMoves(moves, true) : null;
 
     if (ended || record?.terminal || finished) {
@@ -187,13 +201,17 @@ function start() {
         seen = signature;
         return;
       }
-      const complete = ended && moves.length > (record?.moves.length ?? 0)
-        ? replayMoves(moves) ?? replayMoves(moves, true) : record;
-      if (complete?.moves.length && (!review || complete.moves.length > review.moves.length)) review = complete;
+      review = completedGame(moves, placement, record, review);
+      if (review && plies.length) lastResult = { key: route.key, first: new WeakRef(plies[0]), moves: listKey };
       if (review) captureTimes(review, plies);
-      showReview(review, route.key, () => ({
-        players: seats.players, viewer: viewerColor(seats), times: captureTimes(review, historyPlies(route.id)),
-      }));
+      showReview(review, route.key, () => {
+        // A click may race the next animation frame after navigation.
+        const current = historyPlies(route.id);
+        if (route.key !== gameRoute(location.href)?.key || !board.isConnected || !matchesGame(route, board) ||
+            historyMoves(current).join(' ') !== listKey) return null;
+        return { players: seats.players, ratings: seats.ratings, viewer: viewerColor(seats),
+          times: captureTimes(review, current) };
+      });
       seen = signature;
       return;
     }

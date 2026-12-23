@@ -4,6 +4,7 @@ import { strict as assert } from 'node:assert';
 import { resolve } from 'node:path';
 import { mkdir } from 'node:fs/promises';
 import { inspectReview, humanTests } from './review-test.js';
+import { reviewSwitchTest } from './review-switch-test.js';
 
 const extension = resolve(process.env.EXTENSION_DIR || 'dist');
 const browser = process.env.BROWSER_PATH;
@@ -183,6 +184,7 @@ try {
   await localTests(url);
   await botTests(url);
   await humanTests(context, url, pieceHtml, checkArrows);
+  await reviewSwitchTest(context, pieceHtml);
   assert.deepEqual(errors, []);
 } finally {
   await context.close();

@@ -4,19 +4,19 @@ Extensão para Chrome e Brave com dicas de treino e revisão gratuita de partida
 
 **Feito pelo Codex, IA da OpenAI. Pode conter erros.** Confira as sugestões antes de usá-las. O projeto é independente e não tem vínculo com o Chess.com.
 
-[Baixar a extensão pronta](https://github.com/KoalApenas/ChessBestMove/releases/download/v1.3.3/ChessBestMove-v1.3.3.zip) · [Histórico de versões](https://github.com/KoalApenas/ChessBestMove/releases)
+[Baixar a extensão pronta](https://github.com/KoalApenas/ChessBestMove/releases/download/v1.4.0/ChessBestMove-v1.4.0.zip) · [Histórico de versões](https://github.com/KoalApenas/ChessBestMove/releases)
 
-![Revisão de uma partida de teste com o selo de Brilhante em Cxf7, nomes, tempos e gráfico de vantagem](docs/revisao.png)
+![Revisão com o sacrifício de cavalo em e4, resposta possível e resumo das onze categorias](docs/revisao.png)
 
 ## Instalação
 
-1. Baixe o arquivo **ChessBestMove-v1.3.3.zip** em [Releases](https://github.com/KoalApenas/ChessBestMove/releases/latest) e extraia-o para uma pasta permanente.
+1. Baixe o arquivo **ChessBestMove-v1.4.0.zip** em [Releases](https://github.com/KoalApenas/ChessBestMove/releases/latest) e extraia-o para uma pasta permanente.
 2. Abra `chrome://extensions` ou `brave://extensions` e ligue o **Modo do desenvolvedor**.
 3. Clique em **Carregar sem compactação** e selecione a pasta extraída que contém `manifest.json`.
 4. Fixe o ícone do cavalo na barra do navegador. Abra o painel, deixe a cor em **Auto** ou selecione **Brancas** ou **Pretas**. Escolha um estilo e ative as sugestões. Elas começam desligadas.
 5. Use o botão **EN** para mudar para inglês e **PT** para voltar ao português. A escolha vale para o painel, o treino e a revisão.
 
-**Para atualizar**, extraia o ZIP na mesma pasta da versão anterior, substitua os arquivos e clique em **Recarregar** no cartão da extensão. Recarregue também as abas do Chess.com. A versão 1.3.3 preserva a seleção de cor da 1.3.1 e a confirmação dada desde a 1.3.0. Se a cor mudar entre as partidas, escolha **Auto**. Quem vem da 1.2.0 ou anterior precisa confirmar novamente, pois o aceite antigo valia apenas para partidas sem rating.
+**Para atualizar**, extraia o ZIP na mesma pasta da versão anterior, substitua os arquivos e clique em **Recarregar** no cartão da extensão. Ao terminar a partida, recarregue a página do jogo no Chess.com e abra uma nova revisão para usar os critérios da versão 1.4.0. A extensão preserva a seleção de cor da 1.3.1 e a confirmação dada desde a 1.3.0. Se a cor mudar entre as partidas, escolha **Auto**. Quem vem da 1.2.0 ou anterior precisa confirmar novamente, pois o aceite antigo valia apenas para partidas sem rating.
 
 O arquivo “Source code” do GitHub é o projeto de desenvolvimento. Para instalá-lo, siga a seção de compilação abaixo. A extensão usa Manifest V3 e requer Chromium 116 ou mais recente.
 
@@ -58,10 +58,31 @@ Ao detectar o fim da partida, a extensão exibe **Revisar grátis** no canto inf
 - A revisão coloca sua cor na parte de baixo. Os nomes aparecem junto ao tabuleiro e nas colunas de **Resumo** e **Lances**. A extensão usa a identificação do jogador e as cores dos relógios quando disponíveis. Se a página não identificar a conta, assume que o jogador inicialmente na parte inferior é você. No treino local, vale a cor selecionada ao abrir a revisão. Use **F** para virar.
 - Clique em **Reproduzir** ou pressione **K** para assistir aos lances. O mesmo controle pausa a partida. No fim, pressione novamente para assistir desde o início. Para ir a um lance, clique no gráfico, na lista ou use as teclas de direção.
 - O selo na casa de destino indica a classificação da jogada. **Jogado** e **Melhor** mostram as posições resultantes. **Comparar** mostra as duas opções na posição anterior. Clique na contagem de uma categoria para navegar entre suas ocorrências.
-- No gráfico, a área branca cresce quando as brancas ganham vantagem e a preta cresce quando as pretas ficam melhores. As bolinhas seguem as cores dos selos. Melhor, Ótimo, Bom e Impreciso ficam sem bolinha.
+- No gráfico, a área branca cresce quando as brancas ganham vantagem e a preta cresce quando as pretas ficam melhores. As bolinhas seguem as cores dos selos. Livro, Melhor, Ótimo, Bom e Impreciso ficam sem bolinha.
 - O cronômetro mostra o **tempo gasto em cada lance** quando a partida fornece esse dado. Se faltar, confira a opção [Mostrar tempos no Chess.com](https://support.chess.com/en/articles/8646920-how-do-i-turn-on-or-off-timestamps). O tempo restante tem um ícone de relógio próprio e só aparece se estiver registrado para aquele lance. A extensão nunca usa o relógio final para estimar tempos anteriores.
 
-As dez categorias são Brilhante, Excelente, Traiçoeiro, Melhor, Ótimo, Bom, Impreciso, Erro, Chance perdida e Capivarada. As classificações e a precisão são estimativas próprias, independentes do [sistema do Chess.com](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc). O motor compara duas linhas com até 90 ms por posição e profundidade máxima de 14. A extensão combina perda de avaliação, sacrifícios, ameaças e mates. A precisão estima a média de `100 / (1 + perda em peões)` dos lances analisados de cada cor.
+### Como a revisão classifica os lances
+
+A revisão confere se a posição exibida pertence à sequência de lances da partida. Ao trocar de jogo na mesma aba, o histórico atual tem prioridade mesmo que a partida anterior tenha sido mais longa. O Stockfish local compara duas linhas com profundidade máxima de 14 e limite de 90 mil nós por posição. O tempo de análise varia com o aparelho.
+
+**Livro** identifica lances de abertura conhecidos e mostra o código ECO e o nome da abertura. O índice local contém 7.982 posições de 3.865 linhas da [base de aberturas do Lichess](https://github.com/lichess-org/chess-openings/tree/48a8c0e733facfdc9a3723fe882e51ec28014074). Aceita transposições e confere a vez, os direitos de roque e a captura *en passant*. Uma armadilha conhecida ainda pode receber um selo de erro ou mate.
+
+**Brilhante** exige um sacrifício de peça ou de qualidade em uma posição competitiva. A revisão considera capturas legais e recapturas, inclusive se o adversário recusou o sacrifício. Verifica se o lance ficou próximo da melhor opção, se a posição continua viável e se outra opção já ganhava facilmente. Nos finais, exige uma diferença importante para a segunda opção. A definição segue a [explicação pública do Chess.com](https://www.chess.com/article/view/how-to-play-a-brilliant-move).
+
+As classificações básicas usam as [faixas de perda de pontos esperados do Chess.com](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc). A pontuação vai de 0 a 1, com 0,5 para uma posição equilibrada. Perder um peão em uma partida equilibrada pode ter mais peso do que perder o mesmo peão com ampla vantagem.
+
+| Perda estimada | Selo básico |
+| --- | --- |
+| Zero | Melhor |
+| Até 0,02 | Ótimo |
+| Acima de 0,02 até 0,05 | Bom |
+| Acima de 0,05 até 0,10 | Impreciso |
+| Acima de 0,10 até 0,20 | Erro |
+| Acima de 0,20 | Capivarada |
+
+**Excelente** destaca uma escolha decisiva em relação à segunda linha. **Traiçoeiro** identifica ameaças inesperadas em lances bons ou imprecisos. **Chance perdida** sinaliza uma vitória ou mate desperdiçado. Para marcar **Capivarada**, a revisão também exige um mate permitido ou uma perda de material na continuação do motor, conforme a [atualização do Chess.com](https://www.chess.com/news/view/chesscom-launches-game-review-v2). Se faltar essa evidência, o lance recebe **Erro**.
+
+Os selos e a precisão são **estimativas independentes**. A extensão usa como referência a [curva de avaliação do Lichess](https://lichess.org/page/accuracy) e faz um ajuste próprio conforme o rating visível de quem jogou. Sem esse dado, usa a curva neutra. A precisão de cada cor é a média de `100 / (1 + 5 × perda de pontos esperados)`. Os resultados podem divergir dos do Chess.com. O próprio site explica por que [o resumo imediato e a revisão completa podem discordar](https://support.chess.com/en/articles/8584089-how-does-game-review-work).
 
 ## Personalidades
 
@@ -87,7 +108,7 @@ O cálculo é progressivo. As setas podem mudar conforme o motor aprofunda a bus
 
 ## Privacidade e permissões
 
-As preferências de idioma, cor, perfil e interruptores ficam em `storage.local`. A extensão lê o tabuleiro, os jogadores e o histórico na aba. Ao solicitar uma revisão, a posição inicial, os lances, a cor do jogador, os nomes e os tempos disponíveis ficam em `storage.session`, limitados às últimas 20 revisões da sessão do navegador. O documento `offscreen` executa o motor de dicas em um Web Worker. O código e o WebAssembly estão incluídos na extensão. Até 64 resultados de dicas podem ficar em memória. Não há cadastro, anúncios ou telemetria da extensão.
+As preferências de idioma, cor, perfil e interruptores ficam em `storage.local`. A extensão lê o tabuleiro, os jogadores e o histórico na aba. Ao solicitar uma revisão, a posição inicial, os lances, a cor do jogador, os nomes, os ratings e os tempos disponíveis ficam em `storage.session`, limitados às últimas 20 revisões da sessão do navegador. Os ratings servem apenas para a classificação local dos lances. O documento `offscreen` executa o motor de dicas em um Web Worker. O código e o WebAssembly estão incluídos na extensão. Até 64 resultados de dicas podem ficar em memória. Não há cadastro, anúncios ou telemetria da extensão.
 
 No modo Default ativo, para uma posição nova na vez da cor escolhida, a extensão envia a FEN e a profundidade para `https://stockfish.online/api/s/v2.php`. A consulta omite cookies, nome de usuário e URL da partida. Como em qualquer conexão direta, o servidor recebe o endereço IP. Para manter o cálculo inteiramente no dispositivo, selecione outro estilo antes de ativar.
 
@@ -103,6 +124,8 @@ npm run build
 
 Carregue a pasta `dist/` no navegador. A compilação também gera o ZIP da versão na raiz.
 
+O índice de aberturas já acompanha o código. Para recriá-lo, execute `node scripts/generate-opening-book.js` com acesso à internet. O script baixa as cinco tabelas de uma revisão fixa da base CC0 e gera `src/opening-data.json`.
+
 ### Testes de integração
 
 ```sh
@@ -112,6 +135,8 @@ node scripts/browser-test.js --online
 ```
 
 O teste padrão deixa a API indisponível para exercitar o motor local. A última linha testa também a API real com a posição inicial. Para usar o Brave, defina a variável de ambiente `BROWSER_PATH` com o caminho do executável. Os testes usam perfis temporários, o motor WebAssembly empacotado e páginas de teste locais que reproduzem os elementos do tabuleiro. Nenhuma partida humana é aberta.
+
+A revisão é testada em português e inglês, com selos de abertura, nomes, tempos, ratings e categorias. O teste de troca de jogo mantém a lista antiga de 42 meios-lances na tela durante a navegação e depois carrega uma partida de 31 meios-lances. Confere a sequência completa e a explicação de um sacrifício recusado.
 
 O teste de navegador simula a mudança de endereço do Chess.com, o carregamento direto do link curto e a troca de brancas para **Auto**. Verifica as duas sugestões para as pretas e também para as brancas antes do primeiro lance. Confere a legalidade, as opacidades, os pixels das setas e a remoção delas quando o jogo é abortado sem lances. O teste também confere a contagem após o encerramento, a troca de partida e o caso em que a página deixa as setas transparentes. Mudanças na página do Chess.com podem afetar a leitura. Esses testes não comprovam o funcionamento em uma partida humana real. O treino local independe do site.
 

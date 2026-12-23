@@ -1,5 +1,5 @@
 import { validGame } from './position.js';
-import { displayName } from './review-data.js';
+import { displayName, validRating } from './review-data.js';
 
 function validatedTime(source) {
   const result = {};
@@ -27,6 +27,10 @@ export function validateReview(data) {
   if (data.viewer === 'w' || data.viewer === 'b') record.viewer = data.viewer;
   const w = displayName(data.players?.w), b = displayName(data.players?.b);
   if (w || b) record.players = { w, b };
+  for (const color of ['w', 'b']) {
+    const rating = data.ratings?.[color];
+    if (validRating(rating)) (record.ratings ??= {})[color] = rating;
+  }
   if (Array.isArray(data.times) && data.times.length === data.moves.length) {
     const times = data.times.map(validatedTime);
     if (times.some(Boolean)) record.times = times;

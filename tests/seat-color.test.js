@@ -60,3 +60,27 @@ test('an explicit self marker wins if both seats briefly show the same name', ()
   assert.deepEqual(second.players, { w: 'Alice' });
   assert.equal(second.viewer, 'w');
 });
+
+test('visible player ratings follow the player on a flip and never leak to a replacement', t => {
+  const nodes = [
+    element('cc-user-username-component', { name:'Alice' }),
+    element('cc-user-rating-component', { hidden:true, name:'(1488)' }),
+    element('cc-user-rating-white', { name:'(625)' }),
+    element('clock-white clock-bottom'),
+  ];
+  const region = { ...element(''), querySelectorAll: selector => nodes.filter(node => node.matches(selector)) };
+  globalThis.document = { querySelector: () => region };
+  t.after(() => { delete globalThis.document; });
+  const alice = readSeat('bottom');
+  assert.equal(alice.rating, 625);
+  const bob = {name:'Bob', color:'b', rating:586};
+  const first = reviewSeats(bob, alice, false);
+  const flipped = reviewSeats({name:'Alice', color:'w'}, bob, true, first);
+  assert.deepEqual(flipped.ratings, {w:625, b:586});
+  const replaced = reviewSeats({name:'Other', color:'w'}, bob, true, flipped);
+  assert.deepEqual(replaced.ratings, {b:586});
+  for (const bad of ['1:23', '??', '(625) +10', '12500', '3.2s']) {
+    nodes[2].textContent = bad;
+    assert.equal(readSeat('bottom').rating, undefined);
+  }
+});

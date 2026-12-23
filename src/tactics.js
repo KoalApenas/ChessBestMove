@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js';
 
-const VALUE = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+export const VALUE = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
 export const MATE = 90000;
 
 // How much could the opponent take, net of the initial capture and one
@@ -61,8 +61,7 @@ export function inspectMove(move) {
   return { offer, fork: threats >= 2, mate };
 }
 
-// Local approximations of the public Game Review definitions. These cutoffs
-// use our own centipawn bands. No account rating or player model is available.
+// Live ordering uses centipawn bands. Ratings are used only in post-game review.
 export function brilliant(offer, loss, after, alternative) {
   return offer >= 150 && loss < 20 && after >= -40 && alternative < 250;
 }
@@ -71,6 +70,10 @@ export function trickyWeight(move, loss, bestScore, previousMove, reply, idea, b
   // Only a Good move or Inaccuracy can be Tricky, never Best or a missed win.
   if (loss < 20 || loss >= 110 || Math.abs(bestScore) >= MATE ||
       (bestScore >= 160 && bestScore - loss <= 40)) return 0;
+  return trickyMotif(move, previousMove, reply, idea, bestIdea);
+}
+
+export function trickyMotif(move, previousMove, reply, idea, bestIdea) {
   const advance = (move.to[1] - move.from[1]) * (move.color === 'w' ? 1 : -1);
   if (!move.captured && advance < 0) return 0;
   if (move.captured && typeof previousMove === 'string' && move.to === previousMove.slice(2, 4)) return 0;

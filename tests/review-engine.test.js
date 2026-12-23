@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { Chess, DEFAULT_POSITION } from 'chess.js';
 import { analyzeGame } from '../src/review-engine.js';
+import { expectedPoints, ordinaryCategory, pieceSacrifice, classify } from '../src/review-classifier.js';
 
 function useWorker(t, Worker) {
   const original = globalThis.Worker;
@@ -53,20 +54,29 @@ test('reuses each root and reports White scores, mover loss and legal SAN for bo
   assert.equal(first.after, second.before);
   assert.deepEqual(first.pv, ['e2e4', 'e7e5']);
   assert.deepEqual(steps.map(s => [s.index, s.move, s.san, s.best, s.bestSan, s.scoreBefore, s.scoreAfter, s.loss, s.category]), [
-    [0, 'd2d4', 'd4', 'e2e4', 'e4', 50, 25, 25, 'good'],
-    [1, 'f7f5', 'f5', 'd7d5', 'd5', 25, 90, 65, 'inaccuracy'],
+    [0, 'd2d4', 'd4', 'e2e4', 'e4', 50, 25, 25, 'book'],
+    [1, 'f7f5', 'f5', 'd7d5', 'd5', 25, 90, 65, 'book'],
   ]);
+  assert.equal(second.book.eco, 'A80');
+  assert.equal(first.pointLoss, expectedPoints(50) - expectedPoints(25));
+  assert.equal(second.pointLoss, expectedPoints(-25) - expectedPoints(-90));
+  assert.ok(worker.commands.filter(cmd => cmd.startsWith('go ')).every(cmd => cmd.includes(' nodes ')));
 });
 
-test('distinguishes ten categories using tactical motifs, alternative lines and loss', async t => {
+test('distinguishes non-book categories using tactical motifs, alternative lines and loss', async t => {
+  const setup = new Chess();
+  setup.move('a3');
+  setup.move('a6');
   const cases = [
     ['best', 'e2e4', 'e2e4', 50, 30, -40],
+    ['best', 'd2d4', 'e2e4', 50, 50, 50],
+    ['great', 'd2d4', 'e2e4', 50, 30, 55],
     ['excellent', 'e2e4', 'e2e4', 50, -150, 50],
     ['great', 'd2d4', 'e2e4', 50, 40, 40],
     ['good', 'd2d4', 'e2e4', 50, 20, 20],
     ['inaccuracy', 'd2d4', 'e2e4', 50, -15, -15],
     ['mistake', 'd2d4', 'e2e4', 50, -90, -90],
-    ['blunder', 'd2d4', 'e2e4', 50, -300, -300],
+    ['mistake', 'd2d4', 'e2e4', 50, -300, -300],
     ['miss', 'd2d4', 'e2e4', 200, 0, 0],
     ['brilliant', 'd3h7', 'd3h7', 100, 0, 115, 'r1bq1rk1/ppp1bppp/2n1pn2/3pP3/3P4/3B1N2/PPP2PPP/RNBQ1RK1 w - - 0 1'],
     ['best', 'd3h7', 'd3h7', 350, 330, 355, 'r1bq1rk1/ppp1bppp/2n1pn2/3pP3/3P4/3B1N2/PPP2PPP/RNBQ1RK1 w - - 0 1'],
@@ -77,7 +87,7 @@ test('distinguishes ten categories using tactical motifs, alternative lines and 
   ];
   const responses = [];
   scriptedWorker(t, responses);
-  for (const [category, move, best, score, second, resulting, startFen] of cases) {
+  for (const [category, move, best, score, second, resulting, startFen = setup.fen()] of cases) {
     const game = new Chess(startFen);
     const other = best === move ? game.moves({ verbose: true }).find(m => m.lan !== best).lan : move;
     game.move(move);
@@ -85,9 +95,69 @@ test('distinguishes ten categories using tactical motifs, alternative lines and 
       game.moves({ verbose: true }).slice(0, 2).map(m => [-resulting, m.lan]));
     const steps = [];
     await analyzeGame({ moves: [move], startFen }, step => steps.push(step));
-    assert.equal(steps[0].category, category);
+    assert.equal(steps[0].category, category, move + ' should be ' + category);
     if (best === move) assert.equal(steps[0].loss, 0);
   }
+});
+
+test('public point-loss thresholds and rating-sensitive estimates are bounded and symmetric', () => {
+  for (const [limit, category] of [[0,'best'], [0.001,'great'], [0.02,'great'], [0.021,'good'],
+    [0.05,'good'], [0.051,'inaccuracy'], [0.10,'inaccuracy'], [0.101,'mistake'],
+    [0.20,'mistake'], [0.201,'blunder'], [1,'blunder']]) assert.equal(ordinaryCategory(limit), category);
+  for (const rating of [undefined, 625, 1500, 2300]) {
+    assert.equal(expectedPoints(0, rating), 0.5);
+    assert.equal(expectedPoints(99995, rating), 1);
+    assert.equal(expectedPoints(-99998, rating), 0);
+    assert.ok(Math.abs(expectedPoints(130, rating) + expectedPoints(-130, rating) - 1) < 1e-12);
+    assert.ok(expectedPoints(100, rating) - 0.5 > expectedPoints(900, rating) - expectedPoints(800, rating));
+  }
+  assert.ok(expectedPoints(90, 625) < expectedPoints(90, 2200));
+  assert.equal(expectedPoints(90, '625'), expectedPoints(90));
+});
+
+test('a declined sacrifice has a legal answer, while a prior hanging piece is not a new offer', () => {
+  const game = new Chess();
+  for (const san of 'Nf3 e6 e4 d5 Nc3 dxe4 Nxe4 Nf6 Nc3 g6 d4 Bg7 Bg5 O-O'.split(' ')) game.move(san);
+  const move = game.move('Ne4');
+  assert.deepEqual(pieceSacrifice(move), { square: 'e4', capture: 'Nxe4', net: 320, counter: 'Bxd8' });
+  const position = { move, lines: [{move:'d1d2', score:72}, {move:'f1e2', score:41}], after:-1, variation:['b8d7'] };
+  assert.equal(classify({ ...position, rating:625 }).category, 'brilliant');
+  assert.notEqual(classify({ ...position, rating:2200 }).category, 'brilliant');
+  assert.notEqual(classify({ ...position, rating:625, after:-200 }).category, 'brilliant');
+  game.move('Nbd7');
+  assert.equal(pieceSacrifice(game.move('Bb5')), null);
+});
+
+test('recognizes an indirect queen offer and ignores an illegal capture, a pawn and equal trades', () => {
+  const game = new Chess();
+  for (const san of 'e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6'.split(' ')) game.move(san);
+  assert.equal(pieceSacrifice(game.move('Nxe5')).square, 'd1');
+  for (const [fen, san] of [
+    ['4k3/4r2p/8/8/8/3B4/8/4R1K1 w - - 0 1', 'Bxh7'],
+    ['4k3/8/6p1/5b2/8/3B4/8/6K1 w - - 0 1', 'Bxf5'],
+    ['4k3/8/8/6p1/8/5P2/8/6K1 w - - 0 1', 'f4'],
+    ['1q1r2k1/8/8/8/8/3R4/8/6KQ w - - 0 1', 'Rd4'],
+  ]) assert.equal(pieceSacrifice(new Chess(fen).move(san)), null);
+});
+
+test('a blunder needs both a large drop and a material loss or forced mate', () => {
+  const move = new Chess('3r2k1/8/8/8/8/2R5/8/Q5K1 w - - 0 1').move('Rd3');
+  const testCase = { move, lines: [{move:'c3c7', score:20}, {move:'a1a3', score:15}], after:-500 };
+  assert.equal(classify({ ...testCase, variation:['d8d3'] }).category, 'blunder');
+  assert.equal(classify({ ...testCase, variation:['g8h7'] }).category, 'mistake');
+  assert.equal(classify({ ...testCase, after:-99993 }).category, 'blunder');
+  const lost = [{move:'c3c7', score:-1500}, {move:'a1a3', score:-1600}];
+  assert.notEqual(classify({ ...testCase, after:-99993, lines:lost }).category, 'blunder');
+});
+
+test('a routine recapture needs a costly alternative to deserve a special label', () => {
+  const game = new Chess();
+  for (const san of 'Nf3 e6 e4 d5 Nc3 dxe4'.split(' ')) game.move(san);
+  const move = game.move('Nxe4');
+  const result = second => classify({move, after:58, rating:625,
+    lines:[{move:move.lan, score:45}, {move:'f3g5', score:second}]}).category;
+  assert.equal(result(-85), 'best');
+  assert.equal(result(-220), 'excellent');
 });
 
 test('the review also excludes a simple recapture that forks the king and rook', async t => {
@@ -136,6 +206,7 @@ test('a claimable draw does not truncate a longer archived game', async t => {
   assert.equal(steps[7].scoreAfter, 20);
   assert.equal(steps[8].san, 'e4');
   assert.equal(steps[8].scoreAfter, 25);
+  assert.notEqual(steps[8].category, 'book');
 });
 
 test('one legal reply works with MultiPV 2 and the 50-move rule', async t => {

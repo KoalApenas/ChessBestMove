@@ -9,6 +9,14 @@ export function displayName(value) {
   return text.length <= 64 && !/[<>\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(text) ? text : '';
 }
 
+export const validRating = value => Number.isInteger(value) && value >= 100 && value <= 4000;
+
+function readRating(node) {
+  const text = (node?.getAttribute('data-rating') || node?.textContent || '').trim();
+  const number = Number(/^\(?\s*(\d{3,4})\??\s*\)?$/.exec(text)?.[1]);
+  return validRating(number) ? number : null;
+}
+
 export function readSeat(side) {
   const region = document.querySelector('#board-layout-player-' + side);
   if (!region) return {};
@@ -22,8 +30,11 @@ export function readSeat(side) {
   const player = clock ?? firstVisible('.player-black, .player-white');
   const color = !player ? null : player.matches('.clock-black, .player-black') ? 'b' : 'w';
   const self = '[data-is-self="true"], .player-self, .player-you';
+  const rating = readRating(firstVisible('.cc-user-rating-component, .cc-user-rating-default, .cc-user-rating-white, ' +
+    '.cc-user-rating-boldest, .cc-user-rating-link, .user-rating-component, .user-rating, .player-rating, [data-rating]'));
   return {
     name: displayName(user?.getAttribute('data-username') || user?.textContent),
+    ...(rating && { rating }),
     color, self: region.matches(self) || !!firstVisible(self),
   };
 }
@@ -47,7 +58,16 @@ export function reviewSeats(top, bottom, flipped, previous = {}) {
   const identity = self ? players[self] : previous.identity || bottom.name;
   const viewer = self || (samePlayer(players[upper], identity) ? upper
     : samePlayer(players[lower], identity) ? lower : identity && previous.viewer || lower);
-  return { players, viewer, identity };
+  // Follow the name across seat flips. Never transfer a missing rating to
+  // a new player merely because they occupy the same side of the board.
+  const ratings = {};
+  for (const [color, seat] of [[lower, bottom], [upper, top]]) {
+    if (!players[color]) continue;
+    const old = ['w', 'b'].find(side => samePlayer(previous.players?.[side], players[color]));
+    const value = (samePlayer(seat.name, players[color]) && seat.rating) || previous.ratings?.[old];
+    if (validRating(value)) ratings[color] = value;
+  }
+  return { players, viewer, identity, ratings };
 }
 
 // An archived game can be opened with the logged-in player at the top.

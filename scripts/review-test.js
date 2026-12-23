@@ -6,13 +6,13 @@ async function checkGraph(review) {
   const graph = await review.evaluate(() => {
     const palette = new Map([...document.querySelectorAll('#counts tr')].map(row => {
       const badge = row.querySelector('.badge');
-      return [badge.textContent, {
+      return [badge.dataset.category, {
         category: row.querySelector('button').id.slice(0, -2),
         tone: badge.style.getPropertyValue('--tone'),
       }];
     }));
     const moves = [...document.querySelectorAll('#history button')].map(button => ({
-      ...palette.get(button.querySelector('.badge').textContent), index: button.dataset.index,
+      ...palette.get(button.querySelector('.badge').dataset.category), index: button.dataset.index,
     }));
     const markers = [...document.querySelectorAll('#markers circle')].map(marker => ({
       category: marker.dataset.category, index: marker.dataset.index, tone: marker.getAttribute('fill'),
@@ -23,8 +23,39 @@ async function checkGraph(review) {
   assert.equal(graph.white, 'rgb(255, 255, 255)');
   assert.equal(graph.black, 'rgb(5, 7, 10)');
   // Compare the actual classifications instead of assuming a stable engine score.
-  const excluded = ['best', 'great', 'good', 'inaccuracy'];
+  const excluded = ['book', 'best', 'great', 'good', 'inaccuracy'];
   assert.deepEqual(graph.markers, graph.moves.filter(move => !excluded.includes(move.category)));
+}
+
+async function checkBook(review) {
+  // 1. e4 c5 is in the bundled opening book for both sides.
+  assert.equal(await review.textContent('#category'), 'Livro');
+  assert.match(await review.textContent('#explanation'), /^Abertura · B00 · .+/);
+  assert.equal(await review.locator('#history .badge[data-category=book]').count(), 2);
+  assert.equal(await review.locator('#board [data-square=e4] .move-badge[aria-label=Livro] use[href="#icon-book"]').count(), 1);
+  assert.equal(await review.textContent('#book-w'), '1');
+  assert.equal(await review.textContent('#book-b'), '1');
+  await review.click('#book-b');
+  assert.equal(await review.textContent('#position'), '2 / 2');
+  assert.match(await review.textContent('#explanation'), /B20 · Sicilian Defense/);
+  await review.click('#language');
+  await review.locator('html[lang=en]').waitFor({ state:'attached' });
+  assert.equal(await review.textContent('#category'), 'Book');
+  assert.match(await review.textContent('#explanation'), /^Opening · B20 · Sicilian Defense/);
+  assert.equal(await review.locator('#history [data-index="1"] .badge').getAttribute('aria-label'), 'Book');
+  await review.click('#info');
+  assert.match(await review.innerText('#formula'), /expected points lost/);
+  await review.click('#info');
+  await review.click('#language');
+  await review.locator('html[lang="pt-BR"]').waitFor({ state:'attached' });
+  const desktop = review.viewportSize();
+  await review.setViewportSize({ width: 375, height: 812 });
+  assert.ok(await review.evaluate(() => {
+    const summary = document.getElementById('summary');
+    return document.documentElement.scrollWidth <= innerWidth && summary.scrollHeight <= summary.clientHeight;
+  }));
+  await review.setViewportSize(desktop);
+  await review.screenshot({ path: 'artifacts/livro.png', fullPage: true, animations: 'disabled' });
 }
 
 async function checkOrientation(review, viewer, players) {
@@ -63,9 +94,10 @@ export async function inspectReview(context, page, count, { viewer, players, ela
   await review.locator('#status[data-phase=done]').waitFor({ timeout: 15000 });
   assert.ok(review.url().includes('/review.html#'));
   assert.equal(await review.locator('#history button').count(), count);
-  assert.equal(await review.locator('#counts tr').count(), 10);
+  assert.equal(await review.locator('#counts tr').count(), 11);
   assert.equal(await review.locator('#board [data-square]').count(), 64);
   assert.equal(await review.locator('#counts button').evaluateAll(cells => cells.reduce((sum,cell) => sum + Number(cell.textContent),0)), count);
+  for (const color of ['w', 'b']) assert.match(await review.textContent('#accuracy-' + color), /^(\d{1,2}|100)%$/);
   await checkGraph(review);
   if (viewer) await checkOrientation(review, viewer, players);
   if (players) {
@@ -77,7 +109,9 @@ export async function inspectReview(context, page, count, { viewer, players, ela
     items.map(item => Number(item.dataset.elapsedMs))), elapsed);
   assert.equal(await review.locator('#history [data-clock-ms]').count(), 0);
   if (!elapsed.length) assert.equal(await review.locator('.timing').count(), 0);
-  if (count === 4) {
+  if (count === 2) {
+    await checkBook(review);
+  } else if (count === 4) {
     // In both Fool's Mate fixtures, the next White move from ply 2 permits mate.
     await review.click('#next');
     await review.click('#blunder-w');

@@ -169,6 +169,7 @@ aside { gap: 14px; min-width: 0; }
   border-radius: 6px;
   padding: 2px 4px;
 }
+.badge svg { width: 1.2em; height: 1.2em; vertical-align: -.2em; stroke-width: 2.2; }
 #views { margin-top: 13px; align-items: stretch; }
 #views button {
   padding: 7px;
@@ -184,7 +185,7 @@ aside { gap: 14px; min-width: 0; }
 #views button strong { color: #f6faff; font-size: 15px; }
 #played { color: var(--blue); }
 #alternative { color: var(--mint); }
-#explanation { margin-top: 12px; color: #e0eaf3; line-height: 1.45; }
+#explanation { margin-top: 12px; color: #e0eaf3; line-height: 1.45; overflow-wrap: anywhere; }
 #variation { display: flex; align-items: baseline; gap: 10px; margin-top: 7px; white-space: nowrap; }
 #pv { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 
@@ -272,7 +273,7 @@ tr :first-child:is(td, th) { width: 49%; text-align: left; padding-left: 17px; c
   .masthead { gap: 10px; }
   #language { margin-left: auto; }
   #status { order: 2; }
-  .results { min-height: 360px; }
+  .results { min-height: 390px; }
 }
 @media (max-width: 620px) {
   .masthead { display: grid; grid-template-columns: auto 1fr; }

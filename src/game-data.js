@@ -78,20 +78,35 @@ export function historyMoves(plies) {
   });
 }
 
-export function replayMoves(moves, pt = false) {
+export function replayMoves(moves, pt = false, placement = null) {
   if (!moves.length || moves.length > 4096) return null;
   const game = new Chess();
+  // An archive can be open at any ply, including the starting position.
+  let matchesBoard = !placement || DEFAULT_POSITION.startsWith(placement + ' ');
   const result = [];
   const pieces = { R: 'K', D: 'Q', T: 'R', C: 'N' };
   try {
     for (const san of moves) {
       const move = pt ? san.replace(/^([RDTC])|(?<==)([DTC])/g, piece => pieces[piece]) : san;
-      result.push(game.move(move).lan);
+      const played = game.move(move);
+      result.push(played.lan);
+      matchesBoard ||= played.after.startsWith(placement + ' ');
     }
   } catch {
     return null;
   }
-  return { startFen: DEFAULT_POSITION, moves: result, fen: game.fen(), terminal: finalBoard(game) };
+  return matchesBoard ? { startFen: DEFAULT_POSITION, moves: result, fen: game.fen(), terminal: finalBoard(game) } : null;
+}
+
+// During SPA navigation the old, longer score sheet may still be mounted
+// when the new URL arrives. The current legal line takes priority regardless
+// of length. Reuse timestamps only if every ply agrees.
+export function completedGame(moves, placement, tracked, previous) {
+  if (!moves.length) return previous ?? (tracked?.moves.length ? tracked : null);
+  const replay = replayMoves(moves, false, placement) ?? replayMoves(moves, true, placement);
+  if (!replay) return null;
+  return [tracked, previous].find(game => game?.moves.length === replay.moves.length &&
+    game.moves.every((uci, index) => uci === replay.moves[index])) ?? replay;
 }
 
 // Claimable draws need a result from the site. Players can keep playing.
