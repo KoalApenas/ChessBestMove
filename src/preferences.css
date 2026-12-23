@@ -88,7 +88,7 @@
 :root[data-theme="light"] :is(#views button strong, #score, #explanation, [data-player], #counts td:first-child, .results button) {
   color: var(--text);
 }
-:root[data-theme="light"] :is(#category, .badge) { color: color-mix(in srgb, var(--tone, var(--muted)) 46%, #041428); }
+:root[data-theme="light"] #category { color: color-mix(in srgb, var(--tone, var(--muted)) 46%, #041428); }
 :root[data-theme="light"] #choices button { background: var(--square-light); }
 :root[data-theme="light"] #choices button:hover { background: var(--square-dark); }
 :root[data-theme="light"] tbody tr:nth-child(even) { background: #10243705; }

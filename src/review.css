@@ -112,7 +112,7 @@ footer { padding: 9px 0; line-height: 1.2; }
   border-radius: 50%;
   padding: 0;
   background: var(--tone);
-  color: #091625;
+  color: white;
   font-weight: 850;
   font-size: clamp(10px, 2.9cqw, 21px);
   line-height: 1;
@@ -163,14 +163,19 @@ aside { gap: 14px; min-width: 0; }
   white-space: nowrap;
 }
 .badge {
-  display: inline-block;
-  min-width: 24px;
-  text-align: center;
-  background: color-mix(in srgb, var(--tone) 13%, transparent);
-  border-radius: 6px;
-  padding: 2px 4px;
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  flex: none;
+  width: 22px;
+  aspect-ratio: 1;
+  color: white;
+  background: var(--tone);
+  border-radius: 50%;
+  font: 900 15px/1 "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -.05em;
 }
-.badge svg { width: 1.2em; height: 1.2em; vertical-align: -.2em; stroke-width: 2.2; }
+.badge svg:not(.piece) { width: 74%; height: 74%; display: block; }
 #views { margin-top: 13px; align-items: stretch; }
 #views button {
   padding: 7px;

@@ -2,6 +2,49 @@ import { strict as assert } from 'node:assert';
 import { Chess } from 'chess.js';
 import { liveBoardTest } from './live-board-test.js';
 
+const tones = {
+  brilliant:'#26C2A3', excellent:'#749BBF', tricky:'#7A66F4', book:'#D5A47D',
+  best:'#81B64C', great:'#81B64C', good:'#95B776', inaccuracy:'#F7C631',
+  mistake:'#FFA459', miss:'#FF7769', blunder:'#FA412D',
+};
+
+async function checkBadges(review, count, english = false) {
+  const theme = english ? 'light' : 'dark';
+  await review.locator('html[lang="' + (english ? 'en' : 'pt-BR') + '"][data-theme=' + theme + ']').waitFor();
+  const result = await review.evaluate(() => {
+    const badges = selector => [...document.querySelectorAll(selector)].map(node => {
+      const style = getComputedStyle(node);
+      const { width, height } = node.getBoundingClientRect();
+      return {
+        category:node.dataset.category, color:style.backgroundColor, opacity:style.opacity,
+        symbol:style.color, radius:style.borderRadius, width, height, label:node.ariaLabel,
+        thumb:!!node.querySelector('use[href="#icon-great"]') && !node.textContent.includes('↑'),
+      };
+    });
+    return {
+      summary:badges('#counts .badge'), history:badges('#history .badge'), board:badges('#board .move-badge'),
+      markers:[...document.querySelectorAll('#markers circle')].map(node =>
+        [node.dataset.category, getComputedStyle(node).fill]),
+      hasThumb:!!document.querySelector('#icon-great path'),
+    };
+  });
+  const color = key => 'rgb(' + tones[key].slice(1).match(/../g).map(n => parseInt(n, 16)).join(', ') + ')';
+  assert.deepEqual(result.summary.map(b => b.category).sort(), Object.keys(tones).sort());
+  assert.equal(result.history.length, count);
+  assert.equal(result.board.length, 1);
+  assert.ok(result.hasThumb);
+  for (const badge of [...result.summary, ...result.history, ...result.board]) {
+    assert.equal(badge.color, color(badge.category), theme + ' ' + badge.category);
+    assert.equal(badge.opacity, '1');
+    assert.equal(badge.symbol, 'rgb(255, 255, 255)');
+    assert.equal(badge.radius, '50%');
+    if (badge.width) assert.ok(Math.abs(badge.width - badge.height) < 1, JSON.stringify(badge));
+    assert.equal(badge.thumb, badge.category === 'great');
+    if (badge.thumb) assert.equal(badge.label, english ? 'Excellent' : 'Ótimo');
+  }
+  for (const [category, fill] of result.markers) assert.equal(fill, color(category));
+}
+
 async function checkGraph(review) {
   const graph = await review.evaluate(() => {
     const palette = new Map([...document.querySelectorAll('#counts tr')].map(row => {
@@ -99,6 +142,7 @@ export async function inspectReview(context, page, count, { viewer, players, ela
   assert.equal(await review.locator('#counts button').evaluateAll(cells => cells.reduce((sum,cell) => sum + Number(cell.textContent),0)), count);
   for (const color of ['w', 'b']) assert.match(await review.textContent('#accuracy-' + color), /^(\d{1,2}|100)%$/);
   await checkGraph(review);
+  await checkBadges(review, count);
   if (viewer) await checkOrientation(review, viewer, players);
   if (players) {
     for (const table of ['#summary', '#moves']) {
@@ -123,6 +167,21 @@ export async function inspectReview(context, page, count, { viewer, players, ela
     const marker = review.locator('#markers circle[data-index="2"][data-category=blunder]');
     assert.equal(await badge.evaluate(el => getComputedStyle(el).backgroundColor),
       await marker.evaluate(el => getComputedStyle(el).fill));
+    if (!elapsed.length) {
+      const saved = await review.evaluate(() => chrome.storage.local.get(['theme','language']));
+      try {
+        await review.evaluate(() => chrome.storage.local.set({theme:'light', language:'en'}));
+        await review.click('#history-tab');
+        await checkBadges(review, count, true);
+      } finally {
+        await review.evaluate(async settings => {
+          await chrome.storage.local.remove(['theme','language'].filter(key => !(key in settings)));
+          await chrome.storage.local.set(settings);
+        }, saved);
+        await review.locator('html[lang="pt-BR"][data-theme=dark]').waitFor();
+        await review.click('#summary-tab');
+      }
+    }
     if (elapsed.length) {
       await review.click('#history-tab');
       assert.equal(await review.textContent('#player-top [data-elapsed-ms]'), '3,7 s');

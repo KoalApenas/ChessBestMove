@@ -11,17 +11,17 @@ import { analyzeGame, ReviewEngineError } from './review-engine.js';
 const byId = id => document.getElementById(id);
 const main = document.querySelector('main');
 const categories = {
-  brilliant: ['Brilhante', 'Brilliant', '!!', '#4de7ee'],
-  excellent: ['Excelente', 'Great', '!', '#c4adff'],
-  tricky: ['Traiçoeiro', 'Tricky', '!?', '#ffadce'],
-  best: ['Melhor', 'Best', '★', '#53edbf'],
-  great: ['Ótimo', 'Excellent', '↑', '#8bc3ff'],
-  good: ['Bom', 'Good', '✓', '#bade90'],
-  book: ['Livro', 'Book', null, '#ebc49a'],
-  inaccuracy: ['Impreciso', 'Inaccuracy', '?!', '#f1d566'],
-  mistake: ['Erro', 'Mistake', '?', '#ffad64'],
-  miss: ['Chance perdida', 'Miss', '×', '#ff957d'],
-  blunder: ['Capivarada', 'Blunder', '??', '#ff7885'],
+  brilliant: ['Brilhante', 'Brilliant', '!!', '#26C2A3'],
+  excellent: ['Excelente', 'Great', '!', '#749BBF'],
+  tricky: ['Traiçoeiro', 'Tricky', '!?', '#7A66F4'],
+  best: ['Melhor', 'Best', null, '#81B64C'],
+  great: ['Ótimo', 'Excellent', null, '#81B64C'],
+  good: ['Bom', 'Good', null, '#95B776'],
+  book: ['Livro', 'Book', null, '#D5A47D'],
+  inaccuracy: ['Impreciso', 'Inaccuracy', '?!', '#F7C631'],
+  mistake: ['Erro', 'Mistake', '?', '#FFA459'],
+  miss: ['Chance perdida', 'Miss', null, '#FF7769'],
+  blunder: ['Capivarada', 'Blunder', '??', '#FA412D'],
 };
 const chartCategories = new Set(['brilliant', 'excellent', 'tricky', 'mistake', 'miss', 'blunder']);
 const copy = {

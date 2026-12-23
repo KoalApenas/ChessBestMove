@@ -4,13 +4,13 @@ Extensão para Chrome e Brave com revisão interativa e gratuita de partidas de 
 
 **Feito pelo Codex, IA da OpenAI. Pode conter erros.** Confira as sugestões antes de usá-las. O projeto é independente e não tem vínculo com o Chess.com.
 
-[Baixar a extensão pronta](https://github.com/KoalApenas/ChessBestMove/releases/download/v2.0.0/ChessBestMove-v2.0.0.zip) · [Histórico de versões](https://github.com/KoalApenas/ChessBestMove/releases)
+[Baixar a extensão pronta](https://github.com/KoalApenas/ChessBestMove/releases/download/v2.0.1/ChessBestMove-v2.0.1.zip) · [Histórico de versões](https://github.com/KoalApenas/ChessBestMove/releases)
 
 ![Simulação com a barra de avaliação à esquerda, a variante e a resposta sugerida pelo Stockfish](docs/simulacao.png)
 
 ## Instalação
 
-1. Baixe o arquivo **ChessBestMove-v2.0.0.zip** em [Releases](https://github.com/KoalApenas/ChessBestMove/releases/latest) e extraia-o para uma pasta permanente.
+1. Baixe o arquivo **ChessBestMove-v2.0.1.zip** em [Releases](https://github.com/KoalApenas/ChessBestMove/releases/latest) e extraia-o para uma pasta permanente.
 2. Abra `chrome://extensions` ou `brave://extensions` e ligue o **Modo do desenvolvedor**.
 3. Clique em **Carregar sem compactação** e selecione a pasta extraída que contém `manifest.json`.
 4. Fixe o ícone do cavalo na barra do navegador. Abra o painel, deixe a cor em **Auto** ou selecione **Brancas** ou **Pretas**. Escolha um estilo e ative as sugestões. Elas começam desligadas.
@@ -87,6 +87,8 @@ Arraste com o **botão direito** para desenhar uma seta laranja ou clique com el
 O cálculo das variantes roda localmente, mesmo com as dicas desativadas. A resposta e a categoria podem mudar enquanto a busca se aprofunda. As variantes ficam na memória da aba e são descartadas ao sair da simulação.
 
 ### Como a revisão classifica os lances
+
+O resumo, o histórico e o tabuleiro usam as mesmas cores e símbolos. **Melhor** e **Ótimo** têm o mesmo verde. A estrela indica **Melhor** e o joinha indica **Ótimo**.
 
 A revisão confere se a posição exibida pertence à sequência de lances da partida. Ao trocar de jogo na mesma aba, o histórico atual tem prioridade mesmo que a partida anterior tenha sido mais longa. O Stockfish local compara duas linhas com profundidade máxima de 14 e limite de 90 mil nós por posição. O tempo de análise varia com o aparelho.
 
