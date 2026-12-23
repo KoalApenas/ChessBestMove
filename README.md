@@ -1,149 +1,156 @@
 # ChessBestMove
 
-Extensão para Chrome e Brave com revisão interativa e gratuita de partidas de xadrez padrão. Mova as peças para testar outra continuação e veja como o Stockfish avalia cada lance. No treino, escolha uma cor e uma personalidade. A seta verde indica a primeira escolha (100% de opacidade) e a azul indica a segunda (25%). Se houver um único lance legal, aparece uma seta.
+Review standard chess games for free in Chrome or Brave. Step through a finished game, try a different move and see how Stockfish evaluates the new position. For practice, pick a side and a playing style.
 
-**Feito pelo Codex, IA da OpenAI. Pode conter erros.** Confira as sugestões antes de usá-las. O projeto é independente e não tem vínculo com o Chess.com.
+**Built by Codex, an AI by OpenAI. The extension may contain errors.** Check the suggestions before relying on them. ChessBestMove is an independent project with no affiliation with Chess.com.
 
-[Baixar a extensão pronta](https://github.com/KoalApenas/ChessBestMove/releases/download/v2.0.1/ChessBestMove-v2.0.1.zip) · [Histórico de versões](https://github.com/KoalApenas/ChessBestMove/releases)
+[Download ChessBestMove 2.0.2](https://github.com/KoalApenas/ChessBestMove/releases/download/v2.0.2/ChessBestMove-v2.0.2.zip) · [Release history](https://github.com/KoalApenas/ChessBestMove/releases)
 
-![Simulação com a barra de avaliação à esquerda, a variante e a resposta sugerida pelo Stockfish](docs/simulacao.png)
+![Exploring a variation with the evaluation bar on the left and an arrow showing Stockfish’s suggested reply](docs/simulacao.png)
 
-## Instalação
+## Installation
 
-1. Baixe o arquivo **ChessBestMove-v2.0.1.zip** em [Releases](https://github.com/KoalApenas/ChessBestMove/releases/latest) e extraia-o para uma pasta permanente.
-2. Abra `chrome://extensions` ou `brave://extensions` e ligue o **Modo do desenvolvedor**.
-3. Clique em **Carregar sem compactação** e selecione a pasta extraída que contém `manifest.json`.
-4. Fixe o ícone do cavalo na barra do navegador. Abra o painel, deixe a cor em **Auto** ou selecione **Brancas** ou **Pretas**. Escolha um estilo e ative as sugestões. Elas começam desligadas.
-5. Use o botão **EN** para mudar para inglês e **PT** para voltar ao português. A escolha vale para o painel, o treino e a revisão.
+1. Download **ChessBestMove-v2.0.2.zip** from the [latest release](https://github.com/KoalApenas/ChessBestMove/releases/latest). Extract it to a folder you plan to keep.
+2. Open `chrome://extensions` or `brave://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and select the extracted folder containing `manifest.json`.
+4. Pin the knight icon to your browser toolbar and open the extension. Select **EN** for English or **PT** for Portuguese. Your choice applies to the popup, practice board and game review.
+5. For practice, leave **My color** on **Auto** or select **White** or **Black**. Choose a personality and turn on hints. Hints are off by default.
 
-**Para atualizar**, termine suas partidas e revisões em andamento. Extraia o ZIP na mesma pasta da versão anterior, substitua os arquivos e clique em **Recarregar** no cartão da extensão. Se já carrega a pasta `dist/` deste repositório atualizado, basta recompilar e recarregar a extensão. Atualize a página da partida encerrada e abra uma nova revisão. As preferências ficam salvas, mas recarregar a extensão limpa os dados temporários de revisão e diagnóstico.
+The extension uses Manifest V3 and requires Chromium 116 or newer. GitHub’s **Source code** archives contain the development files. To install from source, follow the [build instructions](#build-and-test).
 
-## Configurações
+### Updating
 
-Abra a engrenagem no painel, no treino, na revisão ou no diagnóstico. As preferências valem para as páginas da extensão neste perfil. A aparência do site Chess.com permanece como você a configurou no próprio site.
+Finish any games and reviews in progress. Extract the new ZIP into the same folder, replacing the old files, then click **Reload** on the extension card. If you already load `dist/` from a checkout, update the checkout, rebuild and reload the extension. Reload the finished game’s tab and open a fresh review. Your preferences survive an update, but reloading the extension clears temporary reviews and diagnostics.
 
-- **Tema** oferece o modo escuro inicial, o claro, uma cor de fundo personalizada e seis tabuleiros. Para voltar à cor do modo selecionado, clique em **Restaurar**.
-- **Peças** permite manter o conjunto original ou escolher Chessnut, Fantasy, Celtic, Spatial ou RhosGFX. Os cinco conjuntos adicionais vêm do [Lichess](https://github.com/lichess-org/lila/tree/ab2dba6d0846475e49b0a401fee1cc9136a070ed/public/piece) e permitem uso comercial sob as respectivas [licenças](NOTICES.md). Os SVGs vêm dentro do ZIP.
-- **Áudio** controla os sons de movimento, captura e xeque. Ajuste o volume e use **Ouvir captura** para testar.
-- **Animações** permite desligar os efeitos ou escolher uma velocidade de 0,5× a 2×. O ajuste também controla o ritmo da reprodução. O tabuleiro respeita a preferência do sistema por movimento reduzido.
-- **Créditos** reúne o projeto no GitHub, os autores das peças, os motores, a base de aberturas e as licenças.
+## Settings
 
-<img src="docs/preferencias.png" alt="Configurações com tema claro, cor de fundo e prévias dos seis tabuleiros e seis conjuntos de peças" width="416">
+Click the gear in the popup, practice board, review or diagnostics page. Settings apply across the extension in this browser profile. Your Chess.com appearance settings stay the same.
 
-O arquivo “Source code” do GitHub é o projeto de desenvolvimento. Para instalá-lo, siga a seção de compilação abaixo. A extensão usa Manifest V3 e requer Chromium 116 ou mais recente.
+- **Theme** offers dark mode by default, light mode, a custom background and six board palettes. **Reset** restores the selected mode’s background.
+- **Pieces** lets you keep the original set or switch to Chessnut, Fantasy, Celtic, Spatial or RhosGFX. These five sets come from [Lichess](https://github.com/lichess-org/lila/tree/ab2dba6d0846475e49b0a401fee1cc9136a070ed/public/piece). Their [licenses](NOTICES.md) allow commercial use. All SVGs ship in the ZIP.
+- **Audio** controls the sounds for moves, captures and check. Adjust the volume and select **Preview capture** to try it.
+- **Animations** lets you turn off move and capture effects or choose a speed from 0.5× to 2×. This also sets the replay speed. The board respects your system’s reduced motion preference.
+- **Credits** links to the GitHub project, piece artists, engines, opening database and licenses.
 
-## Onde usar
+<img src="docs/preferencias.png" alt="Light theme settings with a background picker, six board palettes and six piece sets" width="416">
 
-- **[Jogar com bots](https://www.chess.com/play/computer)** abre o tabuleiro de computador do Chess.com. Use xadrez padrão. A extensão lê a posição e desenha as setas na sua vez. Você movimenta as peças.
-- **Treino local** abre um tabuleiro da própria extensão para dois amigos no mesmo dispositivo. Combinem a cor que receberá as dicas. Clique na origem e no destino ou arraste a peça. Também é possível usar as teclas de direção e Enter, virar o tabuleiro, desfazer lances e escolher a peça de promoção.
+## Practice
 
-![Treino local com dicas para as brancas](docs/treino.png)
+- **[Play bots](https://www.chess.com/play/computer)** opens the Chess.com computer board. Choose standard chess. The extension reads the position and draws arrows on your turn. You make the moves.
+- **Local practice** opens a board for two friends on the same device. Agree on which side gets hints. Drag a piece, click the starting and destination squares, or use the arrow keys and **Enter**. You can flip the board, undo moves and choose a promotion piece.
 
-### Se as setas não aparecerem
+The green arrow shows the first choice at 100% opacity. The blue arrow shows the second choice at 25%. If only one move is legal, you’ll see one arrow. Knight arrows follow an L, turning at a right angle after two squares.
 
-Se uma partida aberta mostrar **Abra uma partida**, confirme que está na versão 1.3.2 ou mais recente e recarregue a aba. O Chess.com pode trocar o endereço de `/game/live/123` para `/game/123` durante a partida. As duas formas agora identificam o mesmo jogo.
+![Local practice with hints for White](docs/treino.png)
 
-Abra o painel na aba da partida e leia a mensagem abaixo de **Minha cor**. Ela informa quantas setas estão visíveis ou por que a extensão está aguardando.
+### If arrows are missing
 
-- **Auto** usa a identificação do jogador e as cores dos relógios. Sem esses dados, assume que você está embaixo e usa a orientação do tabuleiro. Se a detecção falhar, escolha a cor manualmente. O treino local usa a última cor escolhida manualmente ou, por padrão, as brancas.
-- **Aguardando a vez** indica que o outro lado joga agora. Se já for a sua vez e o painel indicar outra cor, selecione **Auto** ou corrija a seleção manual.
-- Se a posição estiver indisponível, abra **Lances** e aguarde o fim da animação. Se o painel não detectar o tabuleiro, indicar falha no motor ou não exibir uma mensagem na aba da partida, recarregue essa aba. Confira também se a extensão tem acesso ao Chess.com.
+Open the popup on the game tab. The message below **My color** tells you how many arrows are visible or why the extension is waiting.
 
-Se o site indicar **Partida abortada** antes do primeiro lance, o painel informa quantas setas a extensão conseguiu detectar na posição inicial. Essa verificação exige a aba em primeiro plano e as setas dentro da área visível. A contagem fica só na memória da aba e se perde ao recarregar ou mudar de partida. **Sem setas registradas** significa que a extensão não conseguiu confirmar a exibição. O diagnóstico não recupera dados de versões anteriores.
+- **Auto** uses your player identity and the colors of the clocks. If those are unavailable, it assumes you’re at the bottom of the board. Select your side manually if detection fails. Local practice remembers the last manual selection and defaults to White.
+- **Waiting for…** means it’s the other side’s turn. If it’s your turn and the popup shows the wrong color, choose **Auto** or correct the selection.
+- **Position unavailable** means you should open the **Moves** tab and wait for the animation to finish. If the board or engine is unavailable, or the popup shows no message, reload the game tab. Check that the extension has access to Chess.com.
+- If you see **Open a game** during a game, check that you’re using version 1.3.2 or later and reload the tab. Chess.com sometimes changes the address from `/game/live/123` to `/game/123`. The extension recognizes both as the same game.
 
-### Contra pessoas · Sem filtro de rating
+If the game ends as **Game aborted** before the first move, the popup reports how many arrows it detected in the starting position. The tab must be in the foreground with the arrows in view. This count lives in the tab’s memory until you reload or switch games. **No arrows recorded** means the extension couldn’t confirm that any were visible. Diagnostics can’t recover data from earlier versions.
 
-**Risco de encerramento da conta.** A [política de fair play do Chess.com](https://www.chess.com/legal/fair-play) proíbe ajuda de motores contra pessoas, inclusive sem rating e com a concordância do amigo. Use as dicas no treino local ou [contra bots](https://support.chess.com/en/articles/8614091-how-can-i-play-against-the-chess-com-bots) para treinar dentro das regras. A revisão pode ser usada depois do resultado com as dicas desligadas.
+### Against people · No rating filter
 
-O modo **Contra pessoas** começa desligado. Reserve-o para experimentos privados com amigos, com autorização dos participantes e do Chess.com. O consentimento do adversário, por si só, não evita o risco de banimento.
+**You risk an account ban.** [Chess.com’s Fair Play Policy](https://www.chess.com/legal/fair-play) prohibits engine assistance against people, even in unrated games with a friend’s consent. Use hints in local practice or [against bots](https://support.chess.com/en/articles/8614091-how-can-i-play-against-the-chess-com-bots). You can keep hints off and review a game after it ends.
 
-- Ao ligar **Contra pessoas**, o painel pede confirmação. **Cancelar**, **Esc** ou fechar o painel mantém esse modo desligado.
-- **Confirmar** também liga o controle geral. As dicas passam a valer em **todas as abas de partidas ao vivo e diárias**, inclusive em jogos com rating ou com status desconhecido. Não é preciso abrir a aba Informações. A configuração fica salva até você desligá-la.
-- Desligar **Contra pessoas** interrompe apenas as dicas contra jogadores. Desligar o controle geral interrompe todas as dicas e cancela o aceite. Para voltar a usar o modo contra pessoas, confirme novamente.
+**Against people** is off by default. Reserve it for private experiments with friends where all participants and Chess.com have given permission. Your opponent’s consent alone doesn’t protect your account.
 
-<img src="docs/confirmacao.png" alt="Confirmação do modo contra pessoas com aviso de banimento e botões Cancelar e Confirmar" width="372">
+- Turning on **Against people** opens a confirmation. Choosing **Cancel**, pressing **Esc** or closing the popup leaves it off.
+- **Confirm** also turns on the main switch. Hints apply to **all live and daily game tabs**, including rated games and games with unknown rating status. The setting persists until you turn it off. It works even when the game’s Info tab is closed.
+- Turning off **Against people** stops only hints against people. Turning off the main switch stops all hints and clears your confirmation. You’ll need to confirm again to re-enable hints against people.
 
-### Revisar grátis
+<img src="docs/confirmacao.png" alt="Confirmation dialog for hints against people, with an account ban warning and Cancel and Confirm buttons" width="372">
 
-Ao detectar o fim da partida, a extensão exibe **Revisar grátis** no canto inferior direito, mesmo com as dicas desligadas. Funciona em partidas terminadas com ou sem rating, contra bots e no treino local. O Stockfish 18 Lite analisa os lances no dispositivo, sem consumir uma revisão paga nem enviar a partida para uma API. A extensão precisa do histórico de lances. Se estiver oculto, abra a aba **Lances**. Quando a extensão reconhece uma partida abortada sem lances, ela oculta o botão de revisão. Variantes com posições iniciais especiais não têm revisão garantida.
+## Free review
 
-- A revisão coloca sua cor na parte de baixo. Os nomes aparecem junto ao tabuleiro e nas colunas de **Resumo** e **Lances**. A extensão usa a identificação do jogador e as cores dos relógios quando disponíveis. Se a página não identificar a conta, assume que o jogador inicialmente na parte inferior é você. No treino local, vale a cor selecionada ao abrir a revisão. Use **F** para virar.
-- Clique em **Reproduzir** ou pressione **K** para assistir aos lances. O mesmo controle pausa a partida. No fim, pressione novamente para assistir desde o início. Para ir a um lance, clique no gráfico, na lista ou use as teclas de direção.
-- O selo na casa de destino indica a classificação da jogada. **Jogado** e **Melhor** mostram as posições resultantes. **Comparar** mostra as duas opções na posição anterior. Clique na contagem de uma categoria para navegar entre suas ocorrências.
-- No gráfico, a área branca cresce quando as brancas ganham vantagem e a preta cresce quando as pretas ficam melhores. As bolinhas seguem as cores dos selos. Livro, Melhor, Ótimo, Bom e Impreciso ficam sem bolinha.
-- O cronômetro mostra o **tempo gasto em cada lance** quando a partida fornece esse dado. Se faltar, confira a opção [Mostrar tempos no Chess.com](https://support.chess.com/en/articles/8646920-how-do-i-turn-on-or-off-timestamps). O tempo restante tem um ícone de relógio próprio e só aparece se estiver registrado para aquele lance. A extensão nunca usa o relógio final para estimar tempos anteriores.
+When a game ends, **Free review** appears in the lower-right corner, even with hints off. It works for finished rated and unrated games, bot games and local practice. Stockfish 18 Lite analyzes moves on your device without using a paid review or sending the game to an API.
 
-![Revisão de um sacrifício de cavalo, com a resposta indicada pela seta e o resumo de categorias](docs/revisao.png)
+The extension needs the move history. Open **Moves** if the list is hidden. The review button stays hidden for games recognized as aborted without a move. Variants with special starting positions may not work.
 
-### Simular outra continuação
+- Your side starts at the bottom. Player names appear beside the board and in **Summary** and **Moves**. The extension uses your player identity and clock colors when available. If it can’t identify your account, it assumes you were the player initially at the bottom. Local practice uses the side selected when you open the review. Press **F** to flip the board.
+- Click **Play** or press **K** to start or pause playback. At the end, press it again to restart. Use **Next move** or the right arrow key to step forward and watch captures animate. Jump to a move using the chart, move list or arrow keys.
+- The badge on the destination square grades the move. The review opens in **Played**, showing the position after the actual move. **Best** shows the result of the engine’s choice. **Compare** shows both choices from the position before the move. Click a category’s count to cycle through its occurrences.
+- The white area of the chart grows as White gains an advantage and the black area grows as Black improves. Dots match the badge colors. Book, Best, Excellent, Good and Inaccuracy have no dots.
+- The stopwatch shows **time spent on each move** when available. If it’s missing, check [timestamp settings on Chess.com](https://support.chess.com/en/articles/8646920-how-do-i-turn-on-or-off-timestamps). A separate clock shows the time remaining only when recorded for that move. ChessBestMove never estimates earlier times from the final clock.
 
-1. Escolha onde começar. **Comparar** usa a posição anterior ao lance selecionado. **Jogado** parte da posição após a jogada real. **Melhor** parte do lance sugerido pelo motor.
-2. Arraste uma peça ou clique na origem e no destino. Também é possível clicar em **Simular** para ver a resposta sugerida antes de mexer nas peças. Use as teclas de direção com foco no tabuleiro e **Enter** para jogar pelo teclado.
-3. A barra à esquerda acompanha a posição e a orientação do tabuleiro. A área maior indica o lado em vantagem. A avaliação numérica é expressa em peões e **M** indica mate forçado. O selo classifica o lance que você acabou de jogar. A seta translúcida mostra a resposta do outro lado. Clique em **Melhor resposta** para experimentá-la.
-4. Use os controles de navegação para desfazer ou refazer lances da variante. Ao voltar e jogar outro lance, você substitui a continuação simulada. **Voltar à partida** restaura a posição original. O histórico, o gráfico e a precisão da partida ficam intactos.
+![Review of a knight sacrifice with an arrow showing the reply and a summary of move categories](docs/revisao.png)
 
-Arraste com o **botão direito** para desenhar uma seta laranja ou clique com ele para circular uma casa. Segure **Shift** para vermelho, **Ctrl** para azul ou **Alt** para verde. Repita o gesto para apagar uma marca. Um clique esquerdo ou **Esc** limpa as marcações. Sem seleção nem marcações, **Esc** sai da simulação.
+### Explore a variation
 
-O cálculo das variantes roda localmente, mesmo com as dicas desativadas. A resposta e a categoria podem mudar enquanto a busca se aprofunda. As variantes ficam na memória da aba e são descartadas ao sair da simulação.
+1. Choose a starting position. **Compare** starts before the selected move, **Played** after the actual move and **Best** after the engine’s preferred move.
+2. Drag a piece or click its starting and destination squares. To see the suggested reply first, select **Explore**. With the board focused, you can use the arrow keys and **Enter** to play.
+3. The evaluation bar on the left follows the board orientation. The larger area shows which side is ahead. Scores are in pawns, and **M** means forced mate. A badge grades the move you just played. A translucent arrow shows the opponent’s reply. Select **Best reply** to try it.
+4. Use the navigation controls to undo and redo moves. Playing a different move after going back replaces the rest of the variation. **Back to game** restores the original position. Your game history, chart and accuracy stay intact.
 
-### Como a revisão classifica os lances
+**Right-drag** to draw an orange arrow or right-click to circle a square. Hold **Shift** for red, **Ctrl** for blue or **Alt** for green. Repeat the gesture to remove a mark. Left-click or press **Esc** to clear all marks. If nothing is selected or marked, **Esc** exits exploration.
 
-O resumo, o histórico e o tabuleiro usam as mesmas cores e símbolos. **Melhor** e **Ótimo** têm o mesmo verde. A estrela indica **Melhor** e o joinha indica **Ótimo**.
+Stockfish analyzes variations locally, even with hints turned off. The suggested reply and move category can change as the search deepens. Variations stay in the tab’s memory until you leave exploration.
 
-A revisão confere se a posição exibida pertence à sequência de lances da partida. Ao trocar de jogo na mesma aba, o histórico atual tem prioridade mesmo que a partida anterior tenha sido mais longa. O Stockfish local compara duas linhas com profundidade máxima de 14 e limite de 90 mil nós por posição. O tempo de análise varia com o aparelho.
+### How moves are graded
 
-**Livro** identifica lances de abertura conhecidos e mostra o código ECO e o nome da abertura. O índice local contém 7.982 posições de 3.865 linhas da [base de aberturas do Lichess](https://github.com/lichess-org/chess-openings/tree/48a8c0e733facfdc9a3723fe882e51ec28014074). Aceita transposições e confere a vez, os direitos de roque e a captura *en passant*. Uma armadilha conhecida ainda pode receber um selo de erro ou mate.
+The summary, move list and board share the same badge colors and symbols. **Best** and **Excellent** share a green background. A star means **Best** and a thumbs-up means **Excellent**.
 
-**Brilhante** exige um sacrifício de peça ou de qualidade em uma posição competitiva. A revisão considera capturas legais e recapturas, inclusive se o adversário recusou o sacrifício. Verifica se o lance ficou próximo da melhor opção, se a posição continua viável e se outra opção já ganhava facilmente. Nos finais, exige uma diferença importante para a segunda opção. A definição segue a [explicação pública do Chess.com](https://www.chess.com/article/view/how-to-play-a-brilliant-move).
+Before grading, the extension checks that the displayed position belongs to the game’s move sequence. When you switch games in the same tab, the current history takes priority even if the previous game was longer. Local Stockfish compares two lines at a maximum depth of 14 and a limit of 90,000 nodes per position. Analysis time depends on your device.
 
-As classificações básicas usam as [faixas de perda de pontos esperados do Chess.com](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc). A pontuação vai de 0 a 1, com 0,5 para uma posição equilibrada. Perder um peão em uma partida equilibrada pode ter mais peso do que perder o mesmo peão com ampla vantagem.
+**Book** identifies known opening moves and displays the ECO code and opening name. The local index contains 7,982 positions from 3,865 lines in the [Lichess openings database](https://github.com/lichess-org/chess-openings/tree/48a8c0e733facfdc9a3723fe882e51ec28014074). It recognizes transpositions and checks the side to move, castling rights and *en passant* availability. Known opening traps can still receive an error or mate label.
 
-| Perda estimada | Selo básico |
+**Brilliant** requires a piece or exchange sacrifice in a competitive position. The review checks legal captures and recaptures even if the opponent declined the sacrifice. It checks how close the move was to the best choice, whether the position remains viable and whether another move would have won easily. In endgames, the best line must also be significantly better than the second choice. These criteria follow [Chess.com’s explanation of brilliant moves](https://www.chess.com/article/view/how-to-play-a-brilliant-move).
+
+Basic grades use [Chess.com’s thresholds for expected points lost](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc). Expected points range from 0 to 1, with 0.5 for an equal position. Losing a pawn in a close game can cost more expected points than losing the same pawn with a large lead.
+
+| Estimated points lost | Basic grade |
 | --- | --- |
-| Zero | Melhor |
-| Até 0,02 | Ótimo |
-| Acima de 0,02 até 0,05 | Bom |
-| Acima de 0,05 até 0,10 | Impreciso |
-| Acima de 0,10 até 0,20 | Erro |
-| Acima de 0,20 | Capivarada |
+| 0 | Best |
+| Over 0 through 0.02 | Excellent |
+| Over 0.02 through 0.05 | Good |
+| Over 0.05 through 0.10 | Inaccuracy |
+| Over 0.10 through 0.20 | Mistake |
+| Over 0.20 | Blunder |
 
-**Excelente** destaca uma escolha decisiva em relação à segunda linha. **Traiçoeiro** identifica ameaças inesperadas em lances bons ou imprecisos. **Chance perdida** sinaliza uma vitória ou mate desperdiçado. Para marcar **Capivarada**, a revisão também exige um mate permitido ou uma perda de material na continuação do motor, conforme a [atualização do Chess.com](https://www.chess.com/news/view/chesscom-launches-game-review-v2). Se faltar essa evidência, o lance recebe **Erro**.
+**Great** marks a move that decisively outperforms the second choice. **Tricky** highlights unexpected threats in a good or inaccurate move. **Miss** marks a missed win or mate. A **Blunder** must also allow mate or lose material in the engine’s continuation, following [Chess.com’s game review update](https://www.chess.com/news/view/chesscom-launches-game-review-v2). Without that evidence, the move gets a **Mistake** badge.
 
-Os selos e a precisão são **estimativas independentes**. A extensão usa como referência a [curva de avaliação do Lichess](https://lichess.org/page/accuracy) e faz um ajuste próprio conforme o rating visível de quem jogou. Sem esse dado, usa a curva neutra. A precisão de cada cor é a média de `100 / (1 + 5 × perda de pontos esperados)`. Os resultados podem divergir dos do Chess.com. O próprio site explica por que [o resumo imediato e a revisão completa podem discordar](https://support.chess.com/en/articles/8584089-how-does-game-review-work).
+Move grades and accuracy are **independent estimates**. ChessBestMove uses the [Lichess evaluation curve](https://lichess.org/page/accuracy) as a starting point and adjusts it for the player’s visible rating. With no rating available, it uses the neutral curve. Each side’s accuracy is the average of `100 / (1 + 5 × expected points lost)` across its analyzed moves. Results can differ from Chess.com’s. Chess.com also explains why [its own instant summary and full review can disagree](https://support.chess.com/en/articles/8584089-how-does-game-review-work).
 
-## Personalidades
+## Personalities
 
-<img src="docs/painel.png" alt="Painel com a cor em Auto, duas setas para as pretas e o estilo Traiçoeiro ativo" width="372">
+<img src="docs/painel.png" alt="Extension popup with automatic color detection and the Tricky personality selected" width="372">
 
-| Estilo | Como escolhe os lances |
+| Style | How it selects moves |
 | --- | --- |
-| Default | Começa com o Stockfish local. Quando a API retorna um lance legal, ele vira a primeira escolha. O melhor lance local diferente dele aparece como segunda opção. |
-| Sacrificador | Prioriza sacrifícios de peça tão bons ou quase tão bons quanto a linha principal, desde que a posição continue saudável e outra escolha não ganhe facilmente. Em seguida, procura preparar um sacrifício na próxima vez ou oferecer material com pequena perda de avaliação. |
-| Noob | Mostra os dois piores resultados previstos para quem está jogando, depois de avaliar todos os lances legais na mesma profundidade. |
-| Traiçoeiro | Procura um lance bom ou impreciso com sacrifício, garfo ou ameaça de mate que a melhor jogada não oferece. Descarta recuos simples e recapturas identificadas pelo lance anterior. |
+| Default | Starts with local Stockfish. If the API returns a legal move, that becomes the first choice. The second choice is the highest-ranked local alternative. |
+| Sacrificer | Favors piece sacrifices close to the best line if the position stays sound and another move wouldn’t win easily. It then looks for ways to set up a sacrifice next turn or offer material at a small evaluation cost. |
+| Noob | Evaluates every legal move at the same depth and shows the two worst outcomes for the side to move. |
+| Tricky | Looks for a good or inaccurate move with a sacrifice, fork or mate threat absent from the best move. It filters out simple retreats and recaptures identified from the previous move. |
 
-Os dois estilos usam os [critérios públicos do Chess.com](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc) como referência. O site considera o rating e, no caso de Traiçoeiro, a raridade do lance entre jogadores de nível semelhante. A extensão usa a avaliação local em centésimos de peão e os motivos táticos da posição. Por isso, **não há garantia de selo oficial**.
+Sacrificer and Tricky draw on [Chess.com’s public criteria](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc). Chess.com considers player ratings and, for Tricky moves, how rarely players of similar strength choose the move. ChessBestMove uses local evaluations in centipawns and tactical patterns in the position. **An official badge is never guaranteed.**
 
-O cálculo é progressivo. As setas podem mudar conforme o motor aprofunda a busca. Sacrificador e Traiçoeiro preservam os mates forçados detectados e recorrem à avaliação do motor quando falta um lance do estilo desejado.
+Arrows can change as the engine searches deeper. Sacrificer and Tricky preserve detected forced mates and fall back to the engine evaluation when no move matches the style.
 
-## Como funciona
+## How hints work
 
-- A extensão tenta obter uma posição completa em FEN, formato que inclui peças, vez de jogar, roque e captura *en passant*. Confere a disposição das peças na página. Se o site omitir a posição completa, a extensão tenta confirmá-la por meio do histórico de lances ou de uma transição legal do tabuleiro. Se faltar informação, suspende as dicas.
-- No Default, uma consulta ao [Stockfish.online](https://www.stockfish.online/docs.php) em profundidade 13 roda junto com o Stockfish 18 Lite local. A API devolve uma linha de jogo. O campo `ponder` é uma resposta do adversário. A segunda sugestão vem do cálculo local com MultiPV.
-- Se a API falhar ou demorar mais de três segundos, as dicas locais continuam disponíveis. Os outros três estilos usam apenas o motor local e comparam todos os lances legais. O limite de busca local é de 850 ms no Default e de 1.200 ms nos outros estilos, além do tempo de inicialização.
-- Trocar a posição, a cor ou o perfil cancela o cálculo anterior. O interruptor do painel liga ou desliga as sugestões em todas as abas. Virar o tabuleiro muda apenas sua orientação.
+- The extension looks for a complete FEN position, including piece placement, side to move, castling rights and *en passant* availability. It checks the pieces against the board on the page. If the site omits the full position, the extension tries to verify it from the move history or a legal move from the previous position. Hints pause when there’s too little information.
+- Default queries [Stockfish.online](https://www.stockfish.online/docs.php) at depth 13 while Stockfish 18 Lite runs locally. The API returns one line. Its `ponder` field gives an opponent’s reply. Local MultiPV analysis supplies the second suggestion.
+- Local hints remain available if the API fails or takes longer than three seconds. The other three personalities use only the local engine and compare all legal moves. Local search takes up to 850 ms for Default and 1,200 ms for other styles, plus startup time.
+- Changing the position, color or personality cancels the previous search. The main switch controls hints across all tabs. Flipping the board only changes its orientation.
 
-## Privacidade e permissões
+## Privacy and permissions
 
-Em **ChessBestMove → Diagnóstico**, você pode conferir a leitura dos lances, a abertura da revisão e a análise local. Se a leitura falhar, o painel indica o motivo e, quando possível, o número do meio-lance. O registro guarda os últimos 32 eventos da sessão em `storage.session`, com horários, códigos e contagens. Não inclui nomes, links, identificadores de partidas, posições ou lances. Quem tiver acesso ao perfil do navegador pode consultá-lo. Nenhum registro é enviado ao site ou ao desenvolvedor. **Limpar registros** apaga apenas o diagnóstico.
+Open **ChessBestMove → Diagnostics** to check how the extension read moves, opened a review and ran local analysis. If reading fails, the log shows the reason and, when possible, the half-move number. It keeps the last 32 events in `storage.session` with timestamps, codes and counts. It excludes names, links, game IDs, positions and moves. Anyone with access to the browser profile can view the log. The extension never sends it to the site or the developer. **Clear log** clears only the diagnostics.
 
-As preferências de idioma, cor, perfil e interruptores ficam em `storage.local`. A extensão lê o tabuleiro, os jogadores e o histórico na aba. Ao solicitar uma revisão, a posição inicial, os lances, a cor do jogador, os nomes, os ratings e os tempos disponíveis ficam em `storage.session`, limitados às últimas 20 revisões da sessão do navegador. Os ratings servem apenas para a classificação local dos lances. O documento `offscreen` executa o motor de dicas em um Web Worker. O código e o WebAssembly estão incluídos na extensão. Até 64 resultados de dicas podem ficar em memória. Não há cadastro, anúncios ou telemetria da extensão.
+The extension stores language, color, personality and switch settings in `storage.local`. It reads the board, player information and move history in the current tab. When you request a review, it saves the starting position, moves, your side, player names, ratings and available times in `storage.session`. It keeps up to 20 reviews per browser session. Ratings are used only to grade moves locally.
 
-No modo Default ativo, para uma posição nova na vez da cor escolhida, a extensão envia a FEN e a profundidade para `https://stockfish.online/api/s/v2.php`. A consulta omite cookies, nome de usuário e URL da partida. Como em qualquer conexão direta, o servidor recebe o endereço IP. Para manter o cálculo inteiramente no dispositivo, selecione outro estilo antes de ativar.
+An `offscreen` document runs the hint engine in a Web Worker. The extension bundles the code and WebAssembly and keeps up to 64 hint results in memory. It requires no account of its own and has no ads or telemetry.
 
-## Compilação e testes
+With Default hints enabled, the extension sends each new position’s FEN and search depth to `https://stockfish.online/api/s/v2.php` on the selected side’s turn. The request omits cookies, your username and the game URL. The server receives your IP address as part of the connection. For fully local analysis, choose another personality before turning on hints.
 
-Use Node.js 24 e npm na raiz do projeto.
+## Build and test
+
+Use Node.js 24 and npm from the project root.
 
 ```sh
 npm ci
@@ -151,11 +158,11 @@ npm test
 npm run build
 ```
 
-Carregue a pasta `dist/` no navegador. A compilação também gera o ZIP da versão na raiz.
+Load `dist/` as an unpacked extension. The build also writes the release ZIP to the project root.
 
-O índice de aberturas já acompanha o código. Para recriá-lo, execute `node scripts/generate-opening-book.js` com acesso à internet. O script baixa as cinco tabelas de uma revisão fixa da base CC0 e gera `src/opening-data.json`.
+The source includes the opening index. To rebuild it, run `node scripts/generate-opening-book.js` with an internet connection. The script downloads five tables from a pinned revision of the CC0 database and generates `src/opening-data.json`.
 
-### Testes de integração
+### Integration tests
 
 ```sh
 npx playwright install chromium --no-shell
@@ -163,14 +170,16 @@ npm run test:browser
 node scripts/browser-test.js --online
 ```
 
-O teste padrão deixa a API indisponível para exercitar o motor local. A última linha testa também a API real com a posição inicial. Para usar o Brave, defina a variável de ambiente `BROWSER_PATH` com o caminho do executável. Os testes usam perfis temporários, o motor WebAssembly empacotado e páginas de teste locais que reproduzem os elementos do tabuleiro. Nenhuma partida humana é aberta.
+The default browser run blocks the API to exercise the local engine. The last command also tests the real API with the starting position. To run with Brave, set `BROWSER_PATH` to its executable path. Tests use temporary profiles, the bundled WebAssembly engine and local test pages that reproduce the board elements. They never open a game against a person.
 
-A revisão é testada em português e inglês, com selos de abertura, nomes, tempos, ratings e categorias. O teste de troca de jogo mantém a lista antiga de 42 meios-lances na tela durante a navegação e depois carrega uma partida de 31 meios-lances. Confere a sequência completa e a explicação de um sacrifício recusado.
+- Review tests cover Portuguese and English, opening badges, player names, times, ratings and categories. They check capture animations on consecutive moves, including the last move of a game. A game-switching test leaves a 42-ply move list on screen during navigation, then loads a 31-ply game. It checks the full sequence and the explanation of a declined sacrifice.
+- Exploration tests cover clicks, dragging, keyboard controls, search cancellation, checkmate, underpromotion, *en passant*, annotations, original game preservation and the evaluation bar in both orientations. Other tests check all 60 additional SVGs, palettes, saved preferences, synthesized sounds, animation speed and local diagnostics.
+- Browser tests simulate Chess.com’s URL change, direct navigation to the short URL and switching from White to **Auto**. They check both hints for Black and both opening hints for White, including legality, opacity, visible arrow pixels and removal after an abort with no moves. They also check the post-game arrow count, switching games and a page that makes the arrows transparent.
 
-Os testes da versão 2.0 exercitam simulação por clique, arraste e teclado, cancelamento de buscas, mate, subpromoção, captura *en passant*, anotações, preservação da partida e barra de avaliação em duas orientações. Também conferem os 60 SVGs adicionais, as paletas, a persistência das escolhas, os sons sintetizados, a velocidade das animações e o diagnóstico local.
+Changes to Chess.com can affect board detection. These tests don’t establish that hints work in a real game against a person. Local practice runs independently of the site.
 
-O teste de navegador simula a mudança de endereço do Chess.com, o carregamento direto do link curto e a troca de brancas para **Auto**. Verifica as duas sugestões para as pretas e também para as brancas antes do primeiro lance. Confere a legalidade, as opacidades, os pixels das setas e a remoção delas quando o jogo é abortado sem lances. O teste também confere a contagem após o encerramento, a troca de partida e o caso em que a página deixa as setas transparentes. Mudanças na página do Chess.com podem afetar a leitura. Esses testes não comprovam o funcionamento em uma partida humana real. O treino local independe do site.
+To recreate the English screenshots in this guide, run `node scripts/docs-screenshots.js` after building the extension. The script saves the images in `artifacts/readme-en/` using a temporary profile and sample games.
 
-## Licença
+## License
 
-O código é livre sob a [GNU GPL v3](LICENSE). Você pode usar, estudar, modificar e redistribuir conforme a licença. Veja os [créditos e fontes dos componentes](NOTICES.md). O [serviço Stockfish.online](https://www.stockfish.online/LICENSE) permite uso não comercial. Para uso comercial, retire a integração com esse serviço ou obtenha autorização do provedor.
+The code is free software under the [GNU GPL v3](LICENSE). You may use, study, modify and redistribute it under that license. See [component credits and sources](NOTICES.md). The [Stockfish.online service](https://www.stockfish.online/LICENSE) permits noncommercial use. For commercial use, remove the integration or obtain permission from the service provider.

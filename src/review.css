@@ -338,7 +338,8 @@ tr :first-child:is(td, th) { width: 49%; text-align: left; padding-left: 17px; c
 #board .piece.dragging { z-index: 8; filter: drop-shadow(0 7px 5px #0005); }
 #board .move-badge { pointer-events: none; }
 #annotations { position: absolute; inset: 0; pointer-events: none; width: 100%; height: 100%; z-index: 6; }
-#board[data-selecting] ~ #arrows { visibility: hidden; }
+#board[data-selecting] ~ #arrows,
+#board[data-view=played]:has(.departing) ~ #arrows { visibility: hidden; }
 #hint { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; }
 #analysis-state { display: flex; align-items: center; justify-content: space-between; color: var(--mint);
   font-size: 12px; margin-bottom: 11px; padding-bottom: 9px; border-bottom: 1px solid var(--line); }

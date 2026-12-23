@@ -11,6 +11,35 @@ export function center(square, flipped) {
   return [file, row].map(index => (flipped ? 7 - index : index) * 100 + 50);
 }
 
+// Both computer hints and hand-drawn arrows use a 100-unit square.
+export function arrowGeometry([x, y], [tx, ty], { manual = false } = {}) {
+  const dx = tx - x, dy = ty - y;
+  const origin = `translate(${x} ${y})`;
+  const [start, halfWidth, head, depth] = manual ? [8, 9, 25, 42] : [12, 8, 23, 37];
+  const tail = `H${start} a${halfWidth} ${halfWidth} 0 0 1 0 -${2 * halfWidth}Z`;
+  const shaft = `M${start} -${halfWidth}`;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) === 200 && Math.min(Math.abs(dx), Math.abs(dy)) === 100) {
+    // Draw two squares right and one down. Mirror and swap axes to cover
+    // every knight jump. One closed outline keeps the bend free of seams.
+    const axes = Math.abs(dx) === 200
+      ? `${Math.sign(dx)} 0 0 ${Math.sign(dy)}`
+      : `0 ${Math.sign(dy)} ${Math.sign(dx)} 0`;
+    const base = 100 - depth;
+    return {
+      transform: `${origin} matrix(${axes} 0 0)`,
+      d: `${shaft} H200 a${halfWidth} ${halfWidth} 0 0 1 ${halfWidth} ${halfWidth}` +
+        ` V${base} H${200 + head} L200 100 L${200 - head} ${base} H${200 - halfWidth} V${halfWidth} ${tail}`,
+    };
+  }
+  const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+  const length = Math.hypot(dx, dy);
+  const base = length - depth;
+  return {
+    transform: `${origin} rotate(${angle})`,
+    d: `${shaft} H${base} V-${head} L${length} 0 L${base} ${head} V${halfWidth} ${tail}`,
+  };
+}
+
 export function drawArrows(host, moves, flipped, language = 'pt') {
   host.querySelector('svg[data-cbm]')?.remove();
   if (!moves.length) return;
@@ -18,21 +47,19 @@ export function drawArrows(host, moves, flipped, language = 'pt') {
   svg.style.cssText = 'position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none;z-index:3';
   const overlap = moves[0].slice(0, 4) === moves[1]?.slice(0, 4);
   for (const [index, move] of moves.slice(0, 2).entries()) {
-    const [x, y] = center(move.slice(0, 2), flipped);
-    const [tx, ty] = center(move.slice(2, 4), flipped);
-    const angle = Math.atan2(ty - y, tx - x) * 180 / Math.PI;
-    const length = Math.hypot(tx - x, ty - y);
+    const from = center(move.slice(0, 2), flipped);
+    const to = center(move.slice(2, 4), flipped);
     const color = index === 0 ? '#18edb3' : '#15cfff';
     const group = shape('g', {
       'data-move': move, opacity: index ? '0.25' : '1',
       transform: 'translate(' + (overlap ? (index ? 21 : -21) : 0) + ' 0)',
     });
     group.append(shape('path', {
-      transform: 'translate(' + x + ' ' + y + ') rotate(' + angle + ')',
-      d: 'M12 -8 H' + (length - 37) + ' v-15 L' + length + ' 0 l-37 23 v-15 H12 a8 8 0 0 1 0 -16Z',
+      ...arrowGeometry(from, to),
       fill: color, stroke: '#083243', 'stroke-width': 3, 'stroke-linejoin': 'round',
     }));
     if (move[4]) {
+      const [tx, ty] = to;
       const label = shape('text', { x: tx, y: ty - 22, 'text-anchor': 'middle',
         'font-size': 30, 'font-weight': 800, fill: color, stroke: '#083243',
         'stroke-width': 5, 'paint-order': 'stroke' });

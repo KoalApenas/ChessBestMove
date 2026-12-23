@@ -1,60 +1,62 @@
 # ChessBestMove
 
-Código da extensão gerado pelo Codex, IA da OpenAI. Pode conter erros. Sem garantia.
-Distribuído sob a GNU GPL versão 3. A licença completa está em LICENSE
-(LICENSE.txt no pacote). Código e instruções de compilação em
+Codex, an AI by OpenAI, generated the extension code. It may contain errors.
+The software comes without warranty and is distributed under the GNU GPL
+version 3. See LICENSE for the full license (LICENSE.txt in the package).
+Source code and build instructions are available at
 https://github.com/KoalApenas/ChessBestMove
 
-## Componentes incorporados
+## Bundled components
 
-* Stockfish.js 18.0.8, versão Lite de uma thread, de Nathan Rugg e colaboradores.
-  Copyright 2026 Chess.com, LLC. Baseado em Stockfish de T. Romstad, M. Costalba,
-  J. Kiiski, G. Linscott e demais colaboradores. GNU GPL v3.
-  Os arquivos stockfish-18-lite-single.js e stockfish-18-lite-single.wasm
-  são distribuídos sem modificações. Código-fonte correspondente, scripts
-  e instruções de compilação disponíveis em
+* Stockfish.js 18.0.8, single-threaded Lite build, by Nathan Rugg and contributors.
+  Copyright 2026 Chess.com, LLC. Based on Stockfish by T. Romstad, M. Costalba,
+  J. Kiiski, G. Linscott and other contributors. GNU GPL v3.
+  The package includes unmodified copies of stockfish-18-lite-single.js and
+  stockfish-18-lite-single.wasm. The corresponding source code, scripts and
+  build instructions are available at
   https://github.com/nmrugg/stockfish.js/tree/93c994592dcf3b4b21052ab925e9b534df9c0918
-* chess.js 1.4.0, de Jeff Hlywa e colaboradores. Licença BSD-2-Clause
-  em chess.js-LICENSE.txt no pacote e em
+* chess.js 1.4.0 by Jeff Hlywa and contributors. The BSD-2-Clause license
+  is in chess.js-LICENSE.txt in the package and at
   https://github.com/jhlywa/chess.js/blob/v1.4.0/LICENSE
-* Nomes, códigos ECO e linhas de abertura de lichess-org/chess-openings,
-  disponibilizados sob CC0 1.0. A extensão inclui um índice gerado a partir
-  das tabelas a.tsv a e.tsv pela rotina scripts/generate-opening-book.js.
+* Opening names, ECO codes and lines from lichess-org/chess-openings,
+  released under CC0 1.0. The extension includes an index generated from
+  tables a.tsv through e.tsv by scripts/generate-opening-book.js.
   https://github.com/lichess-org/chess-openings/tree/48a8c0e733facfdc9a3723fe882e51ec28014074#copyright
   https://creativecommons.org/publicdomain/zero/1.0/
 
-## Conjuntos de peças
+## Piece sets
 
-Os 60 SVGs opcionais em src/pieces (pieces no pacote) são cópias sem
-alterações dos conjuntos publicados pelo Lichess. Cada conjunto tem sua
-própria licença e permite uso comercial.
+The 60 optional SVGs in src/pieces (pieces in the package) are unmodified
+copies of the sets published by Lichess. Each set has its own license
+permitting commercial use.
 
-* Arquivos de origem em
+* Source files
   https://github.com/lichess-org/lila/tree/ab2dba6d0846475e49b0a401fee1cc9136a070ed/public/piece
-* Licenças por conjunto em
+* Licenses by set
   https://github.com/lichess-org/lila/blob/ab2dba6d0846475e49b0a401fee1cc9136a070ed/COPYING.md
 
 ### Chessnut
 
 Copyright 2015 Alexis Luengas. Apache License 2.0.
-Licença integral em pieces/chessnut/LICENSE.txt.
+See pieces/chessnut/LICENSE.txt for the full license.
 https://github.com/LexLuengas/chessnut-pieces/tree/2b8eaf14a31edad7e9deb53b1473e1d4857868a9
 
-### Fantasy, Celtic e Spatial
+### Fantasy, Celtic and Spatial
 
-Copyright (c) Maurizio Monge. Licença MIT.
-Os três conjuntos compartilham a licença em pieces/fantasy/LICENSE.txt.
+Copyright (c) Maurizio Monge. MIT License.
+All three sets share the license in pieces/fantasy/LICENSE.txt.
 https://github.com/maurimo/chess-art/tree/18baed27e8a2a721f1d60e7e27452166b3e20c1b
 
 ### RhosGFX
 
-Vector Chess Pieces, por RhosGFX. CC0 1.0 Universal.
+Vector Chess Pieces by RhosGFX. CC0 1.0 Universal.
 https://rhosgfx.itch.io/vector-chess-pieces
 https://creativecommons.org/publicdomain/zero/1.0/
 
-## Serviços externos
+## External services
 
-O serviço Stockfish.online tem termos próprios e permite uso não comercial.
+Stockfish.online permits noncommercial use under its own terms.
 https://www.stockfish.online/LICENSE
 
-Projeto independente, sem afiliação com Chess.com, Stockfish ou Jacute Technologies.
+ChessBestMove is an independent project with no affiliation with Chess.com,
+Stockfish or Jacute Technologies.

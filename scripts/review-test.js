@@ -161,6 +161,7 @@ export async function inspectReview(context, page, count, { viewer, players, ela
     await review.click('#blunder-w');
     assert.equal(await review.textContent('#position'), '3 / 4');
     assert.equal(await review.locator('#category').textContent(), 'Capivarada');
+    await review.click('#compare');
     assert.equal(await review.locator('#arrows [data-move]').count(), 2);
     const badge = review.locator('#board [data-square=g4] .move-badge[data-category=blunder]');
     assert.equal(await badge.textContent(), '??');

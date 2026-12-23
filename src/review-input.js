@@ -1,14 +1,14 @@
-import { center } from './arrows.js';
+import { arrowGeometry, center } from './arrows.js';
 import { pieceIcon, stopEffects } from './board-effects.js';
 
 function annotation(from, to, color, flipped) {
-  const [x, y] = center(from, flipped);
-  const [tx, ty] = center(to, flipped);
+  const start = center(from, flipped);
   const ns = 'http://www.w3.org/2000/svg';
   const shape = document.createElementNS(ns, from === to ? 'circle' : 'path');
   shape.dataset.annotation = from + to;
   shape.setAttribute('opacity', '.72');
   if (from === to) {
+    const [x, y] = start;
     shape.setAttribute('cx', x);
     shape.setAttribute('cy', y);
     shape.setAttribute('r', 42);
@@ -16,10 +16,9 @@ function annotation(from, to, color, flipped) {
     shape.setAttribute('stroke-width', 11);
     shape.setAttribute('fill', 'none');
   } else {
-    const angle = Math.atan2(ty - y, tx - x) * 180 / Math.PI;
-    const length = Math.hypot(tx - x, ty - y);
-    shape.setAttribute('transform', 'translate(' + x + ' ' + y + ') rotate(' + angle + ')');
-    shape.setAttribute('d', 'M8 -9 H' + (length - 42) + ' v-16 L' + length + ' 0 l-42 25 v-16 H8 a9 9 0 0 1 0 -18Z');
+    const { d, transform } = arrowGeometry(start, center(to, flipped), { manual:true });
+    shape.setAttribute('transform', transform);
+    shape.setAttribute('d', d);
     shape.setAttribute('stroke', '#432709');
     shape.setAttribute('stroke-width', 1.6);
     shape.setAttribute('fill', color);

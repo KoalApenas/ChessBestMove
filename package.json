@@ -1,7 +1,7 @@
 {
   "name": "chessbestmove",
-  "version": "2.0.1",
-  "description": "Treino de xadrez com Stockfish para Chrome e Brave.",
+  "version": "2.0.2",
+  "description": "Chess training and game review with Stockfish for Chrome and Brave.",
   "type": "module",
   "private": true,
   "license": "GPL-3.0-only",

@@ -16,8 +16,8 @@ async function fixture(context, url, moves, run, startFen = DEFAULT_POSITION) {
     }, { game: { moves, startFen, viewer: 'w' }, settings: defaults });
     await page.goto(url + 'review.html#' + id);
     await page.locator('#status[data-phase=done]').waitFor({ timeout: 15000 });
-    await page.locator('#board[data-view=compare]').waitFor();
-    assert.equal(await page.getAttribute('#board', 'aria-label'), startFen);
+    await page.locator('#board[data-view=played]').waitFor();
+    assert.equal(await page.getAttribute('#board', 'aria-label'), new Chess(startFen).move(moves[0]).after);
     await run(page, new Chess(startFen));
     const stored = await page.evaluate(async id => {
       const key = 'review:' + id;
@@ -59,11 +59,25 @@ async function translucent(item) {
 }
 
 async function annotations(page) {
+  // The bend of g1-f3 must pass through g3, even on a flipped board.
+  const knight = page.locator('#annotations [data-annotation=g1f3]');
+  const crosses = square => knight.evaluate((path, square) => {
+    const box = document.querySelector('[data-square="' + square + '"]').getBoundingClientRect();
+    const point = new DOMPoint(box.x + box.width/2, box.y + box.height/2);
+    return path.isPointInFill(point.matrixTransform(path.getScreenCTM().inverse()));
+  }, square);
+  await drag(page, 'g1f3', 'right');
+  await translucent(knight);
+  assert.ok(await crosses('g3'));
+  assert.ok(!await crosses('f1'));
   const mark = page.locator('#annotations [data-annotation=e2e4]');
   await drag(page, 'e2e4', 'right');
   await translucent(mark);
   const transform = await mark.getAttribute('transform');
   await page.click('#flip');
+  assert.ok(await crosses('g3'));
+  await drag(page, 'g1f3', 'right');
+  assert.equal(await knight.count(), 0);
   assert.notEqual(await mark.getAttribute('transform'), transform);
   await drag(page, 'e2e4', 'right');
   assert.equal(await mark.count(), 0);
@@ -107,6 +121,8 @@ const archive = page => page.evaluate(() => ({
 }));
 
 async function branchTest(page, game) {
+  await page.click('#compare');
+  assert.equal(await page.getAttribute('#board', 'aria-label'), game.fen());
   const original = await archive(page);
   const bar = await page.locator('#evaluation-bar').boundingBox();
   const board = await page.locator('#board').boundingBox();
@@ -184,6 +200,8 @@ async function branchTest(page, game) {
 }
 
 async function promotionTest(page, game) {
+  await page.click('#compare');
+  assert.equal(await page.getAttribute('#board', 'aria-label'), game.fen());
   await clickMove(page, 'a7a8');
   await page.locator('#choices [data-type=n]').waitFor();
   assert.equal(await page.locator('#choices [data-type]').count(), 4);
@@ -276,9 +294,71 @@ async function captureTest(page, game) {
   await page.evaluate(settings => chrome.storage.local.set(settings), defaults);
 }
 
+// Use the navigation buttons on a recorded game, without entering Explore.
+// Pause the real browser animations during impact so slow machines cannot
+// miss the captured piece. The queen's recapture is the last move.
+async function stepCaptures(page, game) {
+  await page.emulateMedia({ reducedMotion:'no-preference' });
+  await page.evaluate(() => {
+    document.getElementById('next').addEventListener('click', () => {
+      for (const effect of document.getElementById('board').getAnimations({ subtree:true })) {
+        if (effect.id !== 'chess-move') continue;
+        effect.pause();
+        effect.currentTime = 150;
+      }
+    });
+  });
+  game.move('e2e4');
+  game.move('d7d5');
+  await page.click('#next');
+  assert.equal(await page.getAttribute('#board', 'aria-label'), game.fen());
+  assert.equal(await page.locator('.departing').count(), 0);
+  for (const uci of ['e4d5', 'd8d5']) {
+    const move = game.move(uci);
+    await page.click('#next');
+    assert.equal(await page.getAttribute('#board', 'aria-label'), move.after);
+    const square = cell(page, move.to);
+    assert.equal(await square.getAttribute('data-piece'), move.color + move.piece);
+    const departing = square.locator('.departing');
+    assert.equal(await departing.count(), 1);
+    assert.equal(await departing.locator('use').getAttribute('href'), '#piece-p');
+    assert.ok(await departing.evaluate((node, side) => node.classList.contains(side),
+      move.color === 'w' ? 'b' : 'w'));
+    assert.ok(await square.locator('.impact').isVisible());
+    const frame = await departing.evaluate(node => {
+      const active = node.parentElement.querySelector('.piece:not(.departing)');
+      return {
+        opacity:Number(getComputedStyle(node).opacity),
+        distance:Math.abs(node.getBoundingClientRect().x - active.getBoundingClientRect().x),
+        width:node.parentElement.clientWidth,
+        inFront:Number(getComputedStyle(node).zIndex) > Number(getComputedStyle(active).zIndex),
+      };
+    });
+    assert.ok(frame.opacity > .5 && frame.opacity < 1 && frame.inFront);
+    assert.ok(frame.distance > frame.width * .15);
+    assert.equal(await page.locator('#arrows').isVisible(), false);
+    // Step again before the first effect ends. Only one victim should remain.
+    assert.equal(await page.locator('#board .departing').count(), 1);
+  }
+  assert.ok(await page.isDisabled('#next'));
+  await page.evaluate(() => document.getElementById('board').getAnimations({subtree:true}).forEach(a => a.finish()));
+  await page.locator('#board .departing, #board .impact').first().waitFor({ state:'detached' });
+  await page.locator('#arrows [data-move]').first().waitFor();
+  await page.click('#prev');
+  await page.click('#flip');
+  await page.keyboard.press('ArrowRight');
+  assert.ok(await cell(page, 'd5').locator('.departing.w').isVisible());
+  await page.click('#prev');
+  await page.emulateMedia({ reducedMotion:'reduce' });
+  await page.click('#next');
+  assert.equal(await page.getAttribute('#board', 'aria-label'), game.fen());
+  assert.equal(await page.locator('#board .departing, #board .impact').count(), 0);
+}
+
 export async function simulationTest(context, url) {
+  await fixture(context, url, ['e2e4','d7d5','e4d5','d8d5'], stepCaptures);
   await fixture(context, url, ['d2d4', 'd7d5', 'c2c4', 'e7e6'], branchTest);
   await fixture(context, url, ['a7a8q'], promotionTest, '7k/P7/8/8/8/8/8/4K3 w - - 0 1');
   await fixture(context, url, ['e2e4','a7a6','e4e5','d7d5'], captureTest);
-  console.log('Simulation, annotated arrows, forks, cancellation, mate, promotion and archive integrity passed.');
+  console.log('Review captures, simulation, knight arrows, forks, cancellation, mate, promotion and archive integrity passed.');
 }

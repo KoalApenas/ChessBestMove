@@ -89,7 +89,9 @@ let rows = [];
 let analyzed = 0;
 let current = 0;
 let flipped = false;
-let view = 'compare';
+// Stepping through the game should show the move named by the cursor,
+// including a capture on the final ply. Compare starts one ply earlier.
+let view = 'played';
 let preferences = defaults;
 let record, simulation, request, displayed;
 const players = {};

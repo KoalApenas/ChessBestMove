@@ -96,7 +96,12 @@ export function playEffects(board, move, settings, dropped = false) {
   const ring = document.createElement('span');
   ring.className = 'impact';
   square.append(victim, ring);
-  const angle = square.offsetLeft > cell(move.from).offsetLeft ? 14 : -14;
+  // Keep the captured piece clear of the incoming one and inside the
+  // board on edge files, including when the board is flipped.
+  const rightEdge = square.offsetLeft + square.offsetWidth >= board.clientWidth - 1;
+  const direction = square.offsetLeft <= 1 ? 1 :
+    rightEdge || square.offsetLeft <= cell(move.from).offsetLeft ? -1 : 1;
+  const lift = square.offsetTop <= 1 ? 1 : -1;
   function transient(node, frames) {
     const animation = node.animate(frames, {
       id:'chess-move', duration:ms * 1.1, delay:dropped ? 0 : ms * .34, fill:'both', easing:'ease-out',
@@ -105,8 +110,8 @@ export function playEffects(board, move, settings, dropped = false) {
   }
   transient(victim, [
     { transform:'scale(1)', opacity:1 },
-    { transform:'translate(' + angle + '%, -12%) rotate(' + angle + 'deg) scale(.81)', opacity:.75, offset:.36 },
-    { transform:'translate(' + angle * 2 + '%, 16%) rotate(' + angle * 2 + 'deg) scale(.28)', opacity:0 },
+    { transform:`translate(${direction * 42}%, ${lift * 24}%) rotate(${direction * 18}deg) scale(.84)`, opacity:.94, offset:.45 },
+    { transform:`translate(${direction * 65}%, ${lift * 7}%) rotate(${direction * 36}deg) scale(.3)`, opacity:0 },
   ]);
-  transient(ring, [{transform:'scale(.35)', opacity:.9}, {transform:'scale(1.3)', opacity:0}]);
+  transient(ring, [{transform:'scale(.5)', opacity:1}, {transform:'scale(1.45)', opacity:0}]);
 }
