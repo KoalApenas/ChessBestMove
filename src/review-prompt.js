@@ -1,21 +1,27 @@
 import { watchSettings } from './settings.js';
 
-let panel, openButton, dismiss, record, details, key, hiddenKey, waiting, failed, opening, fallback, language = 'pt';
+let panel, openButton, dismiss, record, details, key, hiddenKey, waiting, failure, opening, fallback, language = 'pt';
+let hasList = false, diagnostic;
 
 export function hideReview() {
   clearTimeout(fallback);
   panel?.remove();
-  record = details = null;
+  record = details = diagnostic = null;
   waiting = false;
   key = hiddenKey = null;
 }
 
 function translate() {
   const en = language === 'en';
-  openButton.textContent = failed ? (en ? 'Retry review' : 'Tentar novamente')
-    : waiting ? (en ? 'Open the Moves tab' : 'Abra a aba de lances')
+  openButton.textContent = waiting ? (en ? 'Reading moves…' : 'Lendo lances…')
+    : failure === 'history' ? (en ? 'Could not read moves · Retry' : 'Falha ao ler lances · Tentar de novo')
+    : failure === 'missing' ? (en ? 'Open the Moves tab' : 'Abra a aba de lances')
+    : failure === 'open' ? (en ? 'Retry review' : 'Tentar novamente')
     : en ? 'Free review' : 'Revisar grátis';
-  openButton.title = en ? 'Analyze locally with Stockfish' : 'Analisar localmente com Stockfish';
+  openButton.title = failure === 'history'
+    ? (en ? 'Could not verify the move list. Open Diagnostics in ChessBestMove for details.'
+      : 'Não foi possível conferir os lances. Abra Diagnóstico na extensão ChessBestMove para ver os detalhes.')
+    : en ? 'Analyze locally with Stockfish' : 'Analisar localmente com Stockfish';
   dismiss.setAttribute('aria-label', en ? 'Dismiss' : 'Fechar');
   panel.lang = en ? 'en' : 'pt-BR';
 }
@@ -55,11 +61,21 @@ function createPrompt() {
     const hiddenTimes = moves && document.querySelector('.clock-component') &&
       !document.querySelector('.main-line-ply') && !record?.times?.every(time => time?.elapsedMs != null);
     if (record && (!hiddenTimes || waiting)) return launch();
+    if (waiting) return;
+    failure = null;
     waiting = true;
     translate();
-    // If the tab is unavailable, still let a verified game open without times.
-    if (record) fallback = setTimeout(() => { if (waiting && record) launch(); }, 800);
-    moves?.click();
+    // Never wait indefinitely for an invalid or incomplete score sheet.
+    // A verified game can still open without timestamps.
+    fallback = setTimeout(() => {
+      if (!waiting) return;
+      if (record) return launch();
+      waiting = false;
+      failure = hasList ? 'history' : 'missing';
+      reportFailure(diagnostic?.reason ?? (hasList ? 'unreadable' : 'missing-list'));
+      translate();
+    }, record ? 800 : 2500);
+    if (!hasList && moves?.getAttribute('aria-selected') !== 'true') moves?.click();
   });
   strip.append(openButton, dismiss);
   root.append(style, strip);
@@ -67,6 +83,11 @@ function createPrompt() {
     language = settings.language;
     translate();
   });
+}
+
+function reportFailure(reason) {
+  // Record only a requested review, never the continuous board updates.
+  chrome.runtime.sendMessage({ type: 'review-log', event: { ...diagnostic, reason } }).catch(() => {});
 }
 
 async function launch() {
@@ -79,26 +100,33 @@ async function launch() {
     const { startFen, moves } = record;
     const metadata = details?.();
     if (metadata === null) {
-      failed = true;
+      failure = 'open';
+      reportFailure('board-mismatch');
       return;
     }
     const game = { startFen, moves, ...metadata };
-    const success = await chrome.runtime.sendMessage({ type: 'review', game });
-    if (current === key) failed = !success;
+    const success = await chrome.runtime.sendMessage({ type: 'review', game, diagnostic });
+    if (current === key) failure = success ? null : 'open';
   } catch {
-    if (current === key) failed = true;
+    if (current === key) failure = 'open';
   } finally {
     opening = openButton.disabled = false;
     translate();
   }
 }
 
-export function showReview(game, session = 'local', readDetails) {
+export function showReview(game, session = 'local', readDetails, listVisible = false, report) {
   if (!panel) createPrompt();
-  if (session !== key || (!record && game)) failed = false;
+  if (session !== key) {
+    clearTimeout(fallback);
+    waiting = false;
+    failure = null;
+  } else if ((!record && game) || hasList !== listVisible) failure = null;
+  hasList = listVisible;
   key = session;
   record = game;
   details = readDetails;
+  diagnostic = report;
   if (waiting && game && hiddenKey !== key) launch();
   translate();
   if (!panel.isConnected && hiddenKey !== key) document.body.append(panel);

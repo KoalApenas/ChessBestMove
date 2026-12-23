@@ -201,7 +201,8 @@ function start() {
         seen = signature;
         return;
       }
-      review = completedGame(moves, placement, record, review);
+      const diagnostic = { icons: plies.filter(node => node.querySelector('[data-figurine]')).length };
+      review = completedGame(moves, placement, record, review, diagnostic);
       if (review && plies.length) lastResult = { key: route.key, first: new WeakRef(plies[0]), moves: listKey };
       if (review) captureTimes(review, plies);
       showReview(review, route.key, () => {
@@ -211,7 +212,7 @@ function start() {
             historyMoves(current).join(' ') !== listKey) return null;
         return { players: seats.players, ratings: seats.ratings, viewer: viewerColor(seats),
           times: captureTimes(review, current) };
-      });
+      }, plies.length > 0, diagnostic);
       seen = signature;
       return;
     }

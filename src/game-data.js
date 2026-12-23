@@ -71,39 +71,96 @@ export function historyPlies(gameId) {
 
 export function historyMoves(plies) {
   return plies.map(node => {
-    const icon = node.querySelector('[data-figurine]')?.getAttribute('data-figurine');
-    const text = (node.querySelector('.node-highlight-content') ?? node).textContent;
-    const san = text.trim().replace(/[!?\s]/g, '').replace(/0/g, 'O');
-    return (icon && !san.startsWith(icon) ? icon : '') + san;
+    const content = node.querySelector('.node-highlight-content') ?? node;
+    const san = content.textContent.replace(/[!?\s]/g, '').replace(/0/g, 'O');
+    const figure = node.querySelector('[data-figurine]');
+    const piece = figure?.getAttribute('data-figurine');
+    if (!piece || san.startsWith(piece)) return san;
+
+    // The icon comes after the square on promotion. Some renderings omit
+    // the equals sign, so distinguish c1=Q+ from Qc1+ by the icon's position.
+    const end = /^((?:[a-h]x)?[a-h][18])(=?)([QRBNDTC]?)([+#]?)$/.exec(san);
+    if (end && /^[QRBNDTC]$/.test(piece)) {
+      const [, square, equals, written, check] = end;
+      if (equals || written === piece || followsSquare(node, figure)) {
+        return square + '=' + (written || piece) + check;
+      }
+    }
+    return piece + san;
   });
 }
 
-export function replayMoves(moves, pt = false, placement = null) {
+function followsSquare(node, figure) {
+  for (let part = figure; part && part !== node; part = part.parentNode) {
+    for (let prev = part.previousSibling; prev; prev = prev.previousSibling) {
+      const text = prev.textContent?.trim();
+      if (text) return /[a-h][18]$/.test(text);
+    }
+  }
+  return false;
+}
+
+const pieces = { R: 'K', D: 'Q', T: 'R', C: 'N' };
+function normalizeMove(san, pt = false) {
+  // Chess.com mixes English figurines (R = rook) with localized promotion
+  // text (c1=D+). Translate the suffix independently of the piece prefix.
+  const move = san.replace(/=([DTC])(?=[+#]?$)/, (_, piece) => '=' + pieces[piece]);
+  return pt ? move.replace(/^[RDTC]/, piece => pieces[piece]) : move;
+}
+
+export function replayMoves(moves, pt = false, placement = null, diagnostic) {
   if (!moves.length || moves.length > 4096) return null;
   const game = new Chess();
   // An archive can be open at any ply, including the starting position.
   let matchesBoard = !placement || DEFAULT_POSITION.startsWith(placement + ' ');
   const result = [];
-  const pieces = { R: 'K', D: 'Q', T: 'R', C: 'N' };
   try {
     for (const san of moves) {
-      const move = pt ? san.replace(/^([RDTC])|(?<==)([DTC])/g, piece => pieces[piece]) : san;
-      const played = game.move(move);
+      const played = game.move(normalizeMove(san, pt));
       result.push(played.lan);
       matchesBoard ||= played.after.startsWith(placement + ' ');
     }
   } catch {
+    // Keep the most informative failure across both notation attempts.
+    if (diagnostic && diagnostic.reason !== 'board-mismatch' && result.length >= (diagnostic.ply ?? 0)) {
+      diagnostic.reason = 'invalid-move';
+      diagnostic.ply = result.length + 1;
+    }
     return null;
   }
-  return matchesBoard ? { startFen: DEFAULT_POSITION, moves: result, fen: game.fen(), terminal: finalBoard(game) } : null;
+  if (!matchesBoard) {
+    if (diagnostic) {
+      diagnostic.reason = 'board-mismatch';
+      delete diagnostic.ply;
+    }
+    return null;
+  }
+  if (diagnostic) {
+    diagnostic.reason = 'ok';
+    diagnostic.source = pt ? 'localized' : moves.some(san => /=[DTC]/.test(san)) ? 'mixed' : 'standard';
+    delete diagnostic.ply;
+  }
+  return { startFen: DEFAULT_POSITION, moves: result, fen: game.fen(), terminal: finalBoard(game) };
 }
 
 // During SPA navigation the old, longer score sheet may still be mounted
 // when the new URL arrives. The current legal line takes priority regardless
 // of length. Reuse timestamps only if every ply agrees.
-export function completedGame(moves, placement, tracked, previous) {
-  if (!moves.length) return previous ?? (tracked?.moves.length ? tracked : null);
-  const replay = replayMoves(moves, false, placement) ?? replayMoves(moves, true, placement);
+export function completedGame(moves, placement, tracked, previous, diagnostic) {
+  if (!moves.length) {
+    const game = previous ?? (tracked?.moves.length ? tracked : null);
+    if (diagnostic) Object.assign(diagnostic, { source: game ? 'tracked' : 'unknown',
+      reason: game ? 'ok' : 'missing-list', count: game?.moves.length ?? 0 });
+    return game;
+  }
+  if (diagnostic) {
+    diagnostic.count = moves.length;
+    if (moves.length > 4096) diagnostic.reason = 'too-long';
+    diagnostic.promotions = moves.filter(san => san.includes('=')).length;
+    diagnostic.localized = moves.filter(san => /^[DTC]|=[DTC]/.test(san)).length;
+    diagnostic.checks = moves.filter(san => /[+#]$/.test(san)).length;
+  }
+  const replay = replayMoves(moves, false, placement, diagnostic) ?? replayMoves(moves, true, placement, diagnostic);
   if (!replay) return null;
   return [tracked, previous].find(game => game?.moves.length === replay.moves.length &&
     game.moves.every((uci, index) => uci === replay.moves[index])) ?? replay;
@@ -130,7 +187,7 @@ export class GameHistory {
     if (previous && moves.length === previous.moves.length + 1 && placement) {
       const game = new Chess(previous.fen);
       try {
-        const move = game.move(moves.at(-1));
+        const move = game.move(normalizeMove(moves.at(-1)));
         if (game.fen().split(' ')[0] === placement) {
           return append(move.lan, game.fen(), finalBoard(game));
         }

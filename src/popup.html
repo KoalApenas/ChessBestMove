@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ChessBestMove</title>
     <link rel="stylesheet" href="popup.css">
+    <link rel="stylesheet" href="preferences.css">
     <script type="module" src="popup.js"></script>
   </head>
   <body>
@@ -17,6 +18,7 @@
       </svg>
       <h1>Chess<span>BestMove</span></h1>
       <button type="button" id="language">EN</button>
+      <button type="button" data-settings></button>
       <label class="switch">
         <input id="enabled" name="enabled" type="checkbox" role="switch" aria-label="Ativar sugestões" data-label-en="Enable hints">
         <span id="state">Desativado</span>
@@ -121,7 +123,10 @@
 
     <footer>
       <p data-en="When enabled, Default sends the position to Stockfish.online.">O modo Default ativo envia a posição ao Stockfish.online.</p>
-      <p data-en="Made by Codex (AI). May contain errors.">Feito pelo Codex (IA). Pode conter erros.</p>
+      <p class="credits">
+        <span data-en="Made by Codex (AI). May contain errors.">Feito pelo Codex (IA). Pode conter erros.</span>
+        <a id="diagnostics" href="diagnostics.html" target="_blank" rel="noopener" data-en="Diagnostics">Diagnóstico</a>
+      </p>
     </footer>
 
     <dialog id="human-dialog" aria-labelledby="human-title" aria-describedby="human-risk human-use human-scope">

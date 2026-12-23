@@ -5,6 +5,9 @@ import { resolve } from 'node:path';
 import { mkdir } from 'node:fs/promises';
 import { inspectReview, humanTests } from './review-test.js';
 import { reviewSwitchTest } from './review-switch-test.js';
+import { reviewCompletionTest } from './review-completion-test.js';
+import { preferencesTest } from './preferences-test.js';
+import { simulationTest } from './simulation-test.js';
 
 const extension = resolve(process.env.EXTENSION_DIR || 'dist');
 const browser = process.env.BROWSER_PATH;
@@ -185,6 +188,9 @@ try {
   await botTests(url);
   await humanTests(context, url, pieceHtml, checkArrows);
   await reviewSwitchTest(context, pieceHtml);
+  await reviewCompletionTest(context, pieceHtml);
+  await simulationTest(context, url);
+  await preferencesTest(context, url);
   assert.deepEqual(errors, []);
 } finally {
   await context.close();

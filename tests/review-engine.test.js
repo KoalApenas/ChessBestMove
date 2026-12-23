@@ -128,6 +128,18 @@ test('a declined sacrifice has a legal answer, while a prior hanging piece is no
   assert.equal(pieceSacrifice(game.move('Bb5')), null);
 });
 
+test('check evasions can be evaluated without an illegal pass, including a sacrificed blocker', () => {
+  const checked = new Chess('4r1k1/2p3pp/4p3/5p2/2P3q1/1P5b/P4Q1P/R3R1K1 w - - 2 27');
+  assert.ok(checked.isCheck());
+  const defense = checked.move('Qg3');
+  assert.equal(pieceSacrifice(defense), null);
+  assert.equal(classify({move:defense, lines:[{move:'f2g3',score:0},{move:'g1h1',score:-10}],
+    after:0, rating:641}).category, 'best');
+  const block = new Chess('4r1k1/8/8/8/8/3B4/8/4K3 w - - 0 1');
+  assert.ok(block.isCheck());
+  assert.equal(pieceSacrifice(block.move('Be4')).capture, 'Rxe4+');
+});
+
 test('recognizes an indirect queen offer and ignores an illegal capture, a pawn and equal trades', () => {
   const game = new Chess();
   for (const san of 'e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6'.split(' ')) game.move(san);

@@ -1,5 +1,6 @@
 import { allowRequest, allowedSender } from './access.js';
 import { openReview } from './review-store.js';
+import { clearReviewLog, recordReviewEvent } from './review-log.js';
 import { defaults } from './settings.js';
 
 function updateTitle(language) {
@@ -40,10 +41,36 @@ async function prepare(sender, target, color) {
   });
 }
 
+async function launchReview({ game, diagnostic }) {
+  const count = game?.moves?.length;
+  const read = recordReviewEvent({ ...diagnostic, stage: 'read', reason: 'ok', count });
+  let reason;
+  try {
+    reason = await openReview(game) ? 'ok' : 'invalid-game';
+  } catch {
+    reason = 'open-failed';
+  }
+  await read;
+  await recordReviewEvent({ stage: 'open', reason, count });
+  return reason === 'ok';
+}
+
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.type === 'clear-review-log' || message?.type === 'review-log') {
+    if (sender.id !== chrome.runtime.id || sender.frameId !== 0) return;
+    if (message.type === 'clear-review-log') {
+      if (sender.url !== chrome.runtime.getURL('diagnostics.html')) return;
+      clearReviewLog().then(respond);
+    } else {
+      const analysis = sender.url?.split('#')[0] === chrome.runtime.getURL('review.html');
+      if (!analysis && !allowedSender(sender)) return;
+      recordReviewEvent({ ...message.event, stage: analysis ? 'analysis' : 'read' }).then(respond);
+    }
+    return true;
+  }
   if (!allowedSender(sender)) return;
   if (message?.type === 'prepare') prepare(sender, message.target, message.color).then(respond, () => respond(false));
-  else if (message?.type === 'review') openReview(message.game).then(respond, () => respond(false));
+  else if (message?.type === 'review') launchReview(message).then(respond, () => respond(false));
   else return;
   return true;
 });

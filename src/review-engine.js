@@ -7,12 +7,21 @@ import { collectLines } from './uci.js';
 
 const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
 
+export class ReviewEngineError extends Error {
+  constructor(message, code = 'engine') {
+    super(message);
+    this.code = code;
+  }
+}
+
 // Normalize every move before sending anything to Stockfish. Replay with a
 // single game object so repetitions and the 50-move clock survive the review.
-function replay(startFen, moves) {
+export function replay(startFen, moves) {
   const game = validGame(startFen);
   if (!game || !Array.isArray(moves)) throw new Error('Partida inválida.');
   const played = [];
+  const positions = new Set([startFen.split(' ', 4).join(' ')]);
+  let openingLength = 0;
   for (const uci of moves) {
     let move;
     // A recorded game may continue past a claimable draw. Only legal moves
@@ -25,33 +34,50 @@ function replay(startFen, moves) {
       }
     }
     if (!move || move.lan !== uci) throw new Error('Lance inválido na posição ' + (played.length + 1) + '.');
+    // Transpositions can be book moves. Repeating a position ends the opening.
+    if (startFen === DEFAULT_POSITION && openingLength === played.length) {
+      const key = move.after.split(' ', 4).join(' ');
+      if (!positions.has(key)) {
+        positions.add(key);
+        openingLength++;
+      }
+    }
     played.push(move);
   }
-  return { played, game };
+  return { played, game, openingLength };
 }
 
-function search(worker, command, fen, signal) {
+export function search(worker, command, fen, signal, onLines) {
   signal?.throwIfAborted();
   const count = Math.min(2, new Chess(fen).moves().length);
   return new Promise((resolve, reject) => {
     let lines;
-    const collect = collectLines(count, batch => { lines = batch; });
-    const timer = setTimeout(() => finish(new Error('O Stockfish demorou para responder.')), 12000);
+    const collect = collectLines(count, batch => {
+      lines = batch;
+      onLines?.(batch);
+    });
+    const timer = setTimeout(() => finish(new ReviewEngineError('O Stockfish demorou para responder.', 'timeout')), 12000);
     const abort = () => finish(signal.reason);
     function finish(error) {
       clearTimeout(timer);
       signal?.removeEventListener('abort', abort);
       worker.onmessage = worker.onerror = null;
       if (error) reject(error);
-      else if (!lines) reject(new Error('O Stockfish não retornou uma avaliação completa.'));
+      else if (!lines) reject(new ReviewEngineError('O Stockfish não retornou uma avaliação completa.'));
       else resolve(lines);
     }
     signal?.addEventListener('abort', abort, { once: true });
-    worker.onerror = () => finish(new Error('Não foi possível executar o Stockfish local.'));
+    worker.onerror = () => finish(new ReviewEngineError('Não foi possível executar o Stockfish local.'));
     worker.onmessage = ({ data }) => {
       if (typeof data !== 'string') return;
       if (data.startsWith('bestmove ')) finish();
-      else collect(data);
+      else {
+        try {
+          collect(data);
+        } catch (error) {
+          finish(error);
+        }
+      }
     };
     try {
       worker.postMessage(command);
@@ -70,18 +96,42 @@ function material(score) {
   return Math.abs(score) >= MATE ? Math.sign(score) * 2000 : score;
 }
 
+// The recorded line and a hypothetical branch must classify the same pair of
+// roots identically. "best" starts before the move, "reply" starts after it.
+export function evaluateStep({ played, game, openingLength }, index, lines, next, ratings) {
+  const move = played[index];
+  const after = next ? -next[0].score : game.isCheckmate() ? 100000 : 0;
+  const { score: before, move: best, pv } = lines[0];
+  // A fresh search may revise the evaluation of its own recommendation.
+  // Never penalize the player for following the top line.
+  const loss = move.lan === best ? 0 : Math.max(0, material(before) - material(after));
+  const sign = move.color === 'w' ? 1 : -1;
+  const classification = classify({
+    move, lines, after, previousMove: played[index - 1]?.lan, variation: next?.[0].pv,
+    rating: ratings?.[move.color], book: index < openingLength && lookupOpening(move), terminal: !next,
+  });
+  const reply = next?.[0].move ?? null;
+  return {
+    index, move: move.lan, san: move.san, before: move.before, after: move.after,
+    best, bestSan: new Chess(move.before).move(best).san,
+    reply, replySan: reply ? new Chess(move.after).move(reply).san : null,
+    replyPv: next?.[0].pv.slice(0, 5) ?? [],
+    scoreBefore: sign * before || 0, scoreAfter: sign * after || 0,
+    loss, ...classification, pv: [...pv],
+  };
+}
+
 /** Review a completed game progressively. Public scores are always White's.
  * One worker and one search per position, reusing the next root as the
  * previous move's resulting score. No remote service is involved. */
 export async function analyzeGame({ startFen = DEFAULT_POSITION, moves, ratings }, onStep, signal) {
   signal?.throwIfAborted();
-  const { played, game } = replay(startFen, moves);
+  const history = replay(startFen, moves);
+  const { played, game } = history;
   if (!played.length) return;
   const worker = new Worker('stockfish-18-lite-single.js');
   try {
     worker.postMessage('setoption name MultiPV value 2');
-    const positions = new Set([startFen.split(' ', 4).join(' ')]);
-    let opening = startFen === DEFAULT_POSITION;
     let command = 'position fen ' + played[0].before;
     let lines = await search(worker, command, played[0].before, signal);
     for (const [index, move] of played.entries()) {
@@ -90,25 +140,7 @@ export async function analyzeGame({ startFen = DEFAULT_POSITION, moves, ratings 
       const terminal = index === played.length - 1 && game.isGameOver();
       const next = terminal ? null : await search(worker, command, move.after, signal);
       signal?.throwIfAborted();
-      const after = next ? -next[0].score : game.isCheckmate() ? 100000 : 0;
-      const { score: before, move: best, pv } = lines[0];
-      // A fresh search may revise the evaluation of its own recommendation.
-      // Never penalize the player for following the top line.
-      const loss = move.lan === best ? 0 : Math.max(0, material(before) - material(after));
-      const sign = move.color === 'w' ? 1 : -1;
-      const key = move.after.split(' ', 4).join(' ');
-      opening &&= !positions.has(key);
-      if (opening) positions.add(key);
-      const classification = classify({
-        move, lines, after, previousMove: played[index - 1]?.lan, variation: next?.[0].pv,
-        rating: ratings?.[move.color], book: opening && lookupOpening(move), terminal,
-      });
-      await onStep({
-        index, move: move.lan, san: move.san, before: move.before, after: move.after,
-        best, bestSan: new Chess(move.before).move(best).san,
-        scoreBefore: sign * before || 0, scoreAfter: sign * after || 0,
-        loss, ...classification, pv,
-      });
+      await onStep(evaluateStep(history, index, lines, next, ratings));
       lines = next;
     }
   } finally {

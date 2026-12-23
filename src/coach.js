@@ -78,6 +78,9 @@ export function connectCoach(render, stillEligible = () => true) {
   }
 
   watchSettings(next => {
+    // Board palette, sounds and animation speed never require a new search.
+    if (settings && ['enabled','color','autoColor','personality','language','humanConfirmed']
+      .every(key => settings[key] === next[key])) return;
     settings = next;
     update();
   });

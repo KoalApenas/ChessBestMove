@@ -134,7 +134,11 @@ export async function inspectReview(context, page, count, { viewer, players, ela
     await review.keyboard.press('f');
     await checkOrientation(review, 'b', players);
     await review.click('#alternative');
-    assert.equal(await review.locator('#arrows [data-move]').count(), 0);
+    // Only the reply to the alternative belongs on the resulting position.
+    await review.locator('#arrows[data-phase=ready] [data-move]').waitFor();
+    assert.equal(await review.locator('#arrows [data-move]').count(), 1);
+    const alternative = new Chess(await review.getAttribute('#board','aria-label'));
+    assert.ok(alternative.move(await review.getAttribute('#arrows [data-move]', 'data-move')));
     assert.equal(await review.locator('#board .move-badge').count(), 0);
     await review.click('#next');
     assert.match(await review.locator('#explanation').textContent(), /mate/i);

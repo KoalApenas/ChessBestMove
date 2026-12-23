@@ -3,6 +3,9 @@ import { connectCoach } from './coach.js';
 import { drawArrows } from './arrows.js';
 import { description, localize, text } from './panel-language.js';
 import { showReview, hideReview } from './review-prompt.js';
+import { defaults, watchSettings } from './settings.js';
+import { setupPreferences } from './preferences.js';
+import { pieceIcon, playEffects, stopEffects } from './board-effects.js';
 
 const byId = id => document.getElementById(id);
 const board = byId('board');
@@ -20,16 +23,8 @@ let selected = null;
 let targets = [];
 let suggestions = [];
 
-function pieceIcon({ type, color }) {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('class', 'piece ' + color);
-  svg.setAttribute('aria-hidden', 'true');
-  const use = document.createElementNS(ns, 'use');
-  use.setAttribute('href', '#piece-' + type);
-  svg.append(use);
-  return svg;
-}
+let preferences = defaults;
+setupPreferences();
 
 function squareLabel(piece) {
   if (!piece) return text('vazia', 'empty');
@@ -83,9 +78,10 @@ function renderBoard() {
     cell.setAttribute('aria-label', label.join(', '));
     cell.draggable = !finished && piece?.color === game.turn();
     const key = piece ? piece.color + piece.type : '';
-    if (cell.dataset.piece !== key) {
+    if (cell.dataset.piece !== key || cell.dataset.set !== preferences.pieceSet) {
       cell.dataset.piece = key;
-      cell.replaceChildren(...(piece ? [pieceIcon(piece)] : []));
+      cell.dataset.set = preferences.pieceSet;
+      cell.replaceChildren(...(piece ? [pieceIcon(piece, preferences.pieceSet)] : []));
     }
   });
 }
@@ -99,6 +95,7 @@ function select(square) {
 function play(move) {
   played.push(game.move(move));
   updateGame();
+  playEffects(board, played.at(-1), preferences, dragging);
 }
 
 function choose(square) {
@@ -110,7 +107,7 @@ function choose(square) {
       const button = document.createElement('button');
       button.dataset.type = type;
       button.title = button.ariaLabel = text(...pieceNames[type]);
-      button.append(pieceIcon({ color: move.color, type }));
+      button.append(pieceIcon({ color: move.color, type }, preferences.pieceSet));
       button.addEventListener('click', () => {
         dialog.close();
         play({ from: move.from, to: square, promotion: type });
@@ -239,16 +236,19 @@ byId('personality').addEventListener('change', event => coach.setSettings({ pers
 for (const color of colors) color.addEventListener('change', () => coach.setSettings({ color: color.value }));
 
 byId('flip').addEventListener('click', () => {
+  stopEffects(board);
   flipped = !flipped;
   renderBoard();
   renderSuggestions(suggestions);
 });
 byId('undo').addEventListener('click', () => {
+  stopEffects(board);
   game.undo();
   played.pop();
   updateGame();
 });
 function reset() {
+  stopEffects(board);
   if (!played.length) return select(null);
   game.reset();
   played.length = 0;
@@ -264,5 +264,10 @@ byId('new').addEventListener('click', () => {
 });
 byId('confirm').addEventListener('close', event => {
   if (event.target.returnValue === 'start') reset();
+});
+watchSettings(next => {
+  if (preferences.pieceSet !== next.pieceSet || !next.animations) stopEffects(board);
+  preferences = next;
+  renderBoard();
 });
 updateGame();

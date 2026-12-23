@@ -1,13 +1,15 @@
 import { watchSettings, setSettings } from './settings.js';
 import { description, localize, text } from './panel-language.js';
+import { setupPreferences } from './preferences.js';
 
 const enabled = document.querySelector('#enabled');
 const state = document.querySelector('#state');
-const choices = document.querySelectorAll('input[type="radio"]');
+const choices = document.querySelectorAll('main input[type="radio"]');
 const human = document.querySelector('#human');
 const dialog = document.querySelector('#human-dialog');
 const status = document.querySelector('#game-status');
 let game;
+setupPreferences();
 document.querySelector('#studio').href = chrome.runtime.getURL('studio.html');
 
 function statusText({ phase, color, turn, count, aborted, openingArrows }, mismatch) {

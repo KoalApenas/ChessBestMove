@@ -23,6 +23,35 @@ https://github.com/KoalApenas/ChessBestMove
   https://github.com/lichess-org/chess-openings/tree/48a8c0e733facfdc9a3723fe882e51ec28014074#copyright
   https://creativecommons.org/publicdomain/zero/1.0/
 
+## Conjuntos de peças
+
+Os 60 SVGs opcionais em src/pieces (pieces no pacote) são cópias sem
+alterações dos conjuntos publicados pelo Lichess. Cada conjunto tem sua
+própria licença e permite uso comercial.
+
+* Arquivos de origem em
+  https://github.com/lichess-org/lila/tree/ab2dba6d0846475e49b0a401fee1cc9136a070ed/public/piece
+* Licenças por conjunto em
+  https://github.com/lichess-org/lila/blob/ab2dba6d0846475e49b0a401fee1cc9136a070ed/COPYING.md
+
+### Chessnut
+
+Copyright 2015 Alexis Luengas. Apache License 2.0.
+Licença integral em pieces/chessnut/LICENSE.txt.
+https://github.com/LexLuengas/chessnut-pieces/tree/2b8eaf14a31edad7e9deb53b1473e1d4857868a9
+
+### Fantasy, Celtic e Spatial
+
+Copyright (c) Maurizio Monge. Licença MIT.
+Os três conjuntos compartilham a licença em pieces/fantasy/LICENSE.txt.
+https://github.com/maurimo/chess-art/tree/18baed27e8a2a721f1d60e7e27452166b3e20c1b
+
+### RhosGFX
+
+Vector Chess Pieces, por RhosGFX. CC0 1.0 Universal.
+https://rhosgfx.itch.io/vector-chess-pieces
+https://creativecommons.org/publicdomain/zero/1.0/
+
 ## Serviços externos
 
 O serviço Stockfish.online tem termos próprios e permite uso não comercial.

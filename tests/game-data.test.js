@@ -5,7 +5,7 @@ import { gameRoute, canCoach, matchesGame, allowRequest } from '../src/access.js
 import { resolveBoardFen } from '../src/position.js';
 import { defaults, setSettings } from '../src/settings.js';
 import { reviewSeats, durationMs, captureTimes } from '../src/review-data.js';
-import { completedGame, replayMoves, GameHistory } from '../src/game-data.js';
+import { completedGame, historyMoves, replayMoves, GameHistory } from '../src/game-data.js';
 import { validateReview } from '../src/review-store.js';
 
 test('human hints require explicit consent regardless of URL parameters, rating or player labels', () => {
@@ -148,6 +148,61 @@ test('postgame records replay localized moves, reject garbage and distinguish tw
   assert.equal(validateReview({...data,moves:['e2e5']}), null);
   assert.equal(validateReview({...data,moves:[]}), null);
   assert.equal(validateReview({...data,moves:['e2e4q']}), null);
+});
+
+test('read figurines in SAN order for promotions, captures and regular back-rank moves', () => {
+  function ply(textContent, icon, prefix) {
+    const figure = icon ? {getAttribute: () => icon, previousSibling: prefix && {textContent:prefix}} : null;
+    return {textContent, querySelector: selector => selector === '[data-figurine]' ? figure : null};
+  }
+  assert.deepEqual(historyMoves([
+    ply('c1=+', 'Q', 'c1='), ply(' c1+ ', 'Q', ' c1 '), ply('c1+', 'Q'),
+    ply('c1=Q+', 'Q', 'c1='), ply('c1=D+'), ply('Qxa5', 'Q'), ply('xa5', 'Q'),
+    ply('bxa8=#', 'R', 'bxa8='), ply('h8', 'N', 'h8'), ply('a8', 'B'),
+  ]), ['c1=Q+', 'c1=Q+', 'Qc1+', 'c1=Q+', 'c1=D+', 'Qxa5', 'Qxa5', 'bxa8=R#', 'h8=N', 'Ba8']);
+  const prefix = 'a4 h5 a5 h4 a6 h3 axb7 hxg2'.split(' ').map(san => ply(san));
+  for (const icon of ['Q', 'B', 'N', 'R']) {
+    const line = historyMoves([...prefix, ply('bxa8=', icon, 'bxa8='), ply('gxh1', icon, 'gxh1')]);
+    assert.deepEqual(completedGame(line, DEFAULT_POSITION.split(' ')[0]).moves.slice(-2),
+      ['b7a8' + icon.toLowerCase(), 'g2h1' + icon.toLowerCase()]);
+  }
+});
+
+test('Portuguese promotion text does not turn English rook icons into kings', () => {
+  const opening = 'a4 h5 Ra3 Rh6 a5 h4 a6 h3 axb7 hxg2'.split(' ');
+  for (const [pt, en] of [['D','Q'], ['T','R'], ['C','N']]) {
+    const expected = replayMoves([...opening, 'bxa8=' + en, 'gxh1=' + en]);
+    assert.ok(expected);
+    const mixed = [...opening, 'bxa8=' + pt, 'gxh1=' + pt];
+    const report = {};
+    assert.deepEqual(completedGame(mixed, expected.fen.split(' ')[0], null, null, report), expected);
+    assert.deepEqual(report, { count:12, promotions:2, localized:2, checks:0, reason:'ok', source:'mixed' });
+    const localized = mixed.map(san => san.replace(/^R/, 'T'));
+    assert.deepEqual(completedGame(localized, null), expected);
+    const history = new GameHistory();
+    history.capture(replayMoves(mixed.slice(0,-1)).fen.split(' ')[0], mixed.slice(0,-1));
+    assert.deepEqual(history.capture(expected.fen.split(' ')[0], mixed), expected);
+  }
+});
+
+test('diagnostics distinguish unreadable moves, an unrelated board and a missing list', () => {
+  const line = ['a4','h5','Ra3','Rh6'];
+  const invalid = {};
+  assert.equal(completedGame([...line, 'e9'], null, null, null, invalid), null);
+  assert.equal(invalid.reason, 'invalid-move');
+  assert.equal(invalid.ply, 5);
+  const mismatch = {};
+  assert.equal(completedGame(line, replayMoves(['e4']).fen.split(' ')[0], null, null, mismatch), null);
+  assert.equal(mismatch.reason, 'board-mismatch');
+  assert.equal(mismatch.ply, undefined);
+  const missing = {};
+  assert.equal(completedGame([], null, null, null, missing), null);
+  assert.equal(missing.reason, 'missing-list');
+  const pt = {};
+  assert.ok(completedGame(['e4', 'e5', 'Cf3'], null, null, null, pt));
+  assert.equal(pt.reason, 'ok');
+  assert.equal(pt.source, 'localized');
+  assert.equal(pt.ply, undefined);
 });
 
 test('the displayed legal archive replaces an older line, even at equal or shorter length', () => {

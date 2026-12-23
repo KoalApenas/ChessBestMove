@@ -42,7 +42,9 @@ export function pieceSacrifice(move) {
   const board = new Chess(move.after);
   if (board.isInsufficientMaterial() || board.isDrawByFiftyMoves()) return null;
   const before = new Chess(move.before);
-  before.setTurn(board.turn());
+  // Comparing a prior hanging piece requires a hypothetical pass. That
+  // pass is illegal in check, but the actual evasion may still be a sacrifice.
+  const comparePrior = !before.isCheck() && before.setTurn(board.turn());
   let offer = null;
   for (const capture of board.moves()) {
     const square = /x([a-h][1-8])/.exec(capture)?.[1];
@@ -52,7 +54,7 @@ export function pieceSacrifice(move) {
     // A piece that was already hanging isn't a fresh sacrifice. A pawn,
     // promotion or an equal trade doesn't qualify either.
     if (net >= 150 && net > (offer?.net ?? 0) &&
-        net - exchange(before, square === move.to ? move.from : square) >= 150) {
+        (!comparePrior || net - exchange(before, square === move.to ? move.from : square) >= 150)) {
       const answers = board.moves();
       const counter = answers.find(san => san.endsWith('#')) ?? answers.find(san => {
         const target = /x([a-h][1-8])/.exec(san)?.[1];

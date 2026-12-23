@@ -1,8 +1,12 @@
 import { Chess, SQUARES } from 'chess.js';
 import { drawArrows } from './arrows.js';
-import { watchSettings, setSettings } from './settings.js';
+import { defaults, watchSettings, setSettings } from './settings.js';
+import { setupPreferences } from './preferences.js';
+import { pieceIcon, playEffects, stopEffects, duration } from './board-effects.js';
+import { reviewInput } from './review-input.js';
+import { analyzeVariation } from './simulation-engine.js';
 import { readReview } from './review-store.js';
-import { analyzeGame } from './review-engine.js';
+import { analyzeGame, ReviewEngineError } from './review-engine.js';
 
 const byId = id => document.getElementById(id);
 const main = document.querySelector('main');
@@ -36,6 +40,17 @@ const copy = {
     'Choose the free review at the end of a game to see your moves here.'],
   studio: ['Abrir treino local', 'Open local training'],
   replay: ['Reprodução da partida', 'Game replay'],
+  simulate: ['Simular', 'Explore'],
+  simulateHelp: ['Testar lances a partir desta posição', 'Try moves from this position'],
+  simulation: ['Simulação', 'Exploration'],
+  return: ['Voltar à partida', 'Back to game'],
+  returnHelp: ['Sair da simulação (Esc)', 'Leave exploration (Esc)'],
+  branch: ['Lances simulados', 'Variation moves'],
+  preferred: ['Melhor opção', 'Best move'],
+  reply: ['Melhor resposta', 'Best reply'],
+  promote: ['Promover peão', 'Promote pawn'],
+  hint: ['Mova uma peça para simular. Arraste com o botão direito para desenhar setas.',
+    'Move a piece to try a line. Drag with the right button to draw arrows.'],
   play: ['Reproduzir (K)', 'Play (K)'],
   pause: ['Pausar (K)', 'Pause (K)'],
   replayAgain: ['Reproduzir novamente (K)', 'Play again (K)'],
@@ -75,9 +90,11 @@ let analyzed = 0;
 let current = 0;
 let flipped = false;
 let view = 'compare';
+let preferences = defaults;
+let record, simulation, request, displayed;
 const players = {};
 let playbackTimer = null;
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+setupPreferences();
 const controller = new AbortController();
 const t = key => copy[key][language === 'en' ? 1 : 0];
 const text = (pt, en) => language === 'en' ? en : pt;
@@ -137,6 +154,11 @@ function principalLine(step) {
   return line.join('  ');
 }
 
+function renderLine(before, pv) {
+  byId('pv').textContent = pv?.length ? principalLine({ before, pv }) : '';
+  byId('variation').hidden = !byId('pv').textContent;
+}
+
 function formatTime(ms, kind) {
   const sec = Math.floor(ms / 1000);
   const pad = value => String(value).padStart(2, '0');
@@ -175,6 +197,7 @@ function renderPlayer(id, color) {
   name.textContent = players[color] || t(color);
   name.title = players[color] ? t(color) + ' · ' + players[color] : t(color);
   host.replaceChildren(name);
+  if (simulation) return;
   // Only the selected move and its immediate predecessor can provide the
   // clocks at this point in the game. Never infer times from later plies.
   const active = rows[current].color === color;
@@ -184,24 +207,46 @@ function renderPlayer(id, color) {
 }
 
 const squares = SQUARES.map(() => {
-  const square = document.createElement('div');
+  const square = document.createElement('button');
+  square.type = 'button';
   byId('board').append(square);
   return square;
 });
 
-function renderBoard(row) {
-  const best = row.step?.best;
-  const mode = best ? view : 'played';
-  const game = new Chess(mode === 'played' ? row.after : row.before);
-  if (mode === 'alternative') game.move(best);
-  const last = mode === 'alternative' ? best : row.move;
+const input = reviewInput({
+  board:byId('board'), cells:squares, onMove:tryMove, pause, settings:() => preferences, text,
+});
+
+function setBar(score) {
+  const bar = byId('evaluation-bar');
+  const known = Number.isFinite(score);
+  const value = known ? scoreLabel(score) : '—';
+  // A bounded pawn scale keeps small changes legible. The fill always
+  // represents White, anchored to White's end of the displayed board.
+  const advantage = known ? Math.tanh(score / 480) : 0;
+  bar.dataset.flipped = flipped;
+  bar.dataset.score = known ? score : '';
+  bar.dataset.side = !known ? 'unknown' : score < 0 ? 'b' : 'w';
+  bar.style.setProperty('--white', (50 + 50 * advantage) + '%');
+  bar.style.setProperty('--speed', duration(preferences) + 'ms');
+  bar.setAttribute('aria-valuenow', Math.round(advantage * 100));
+  bar.ariaValueText = value;
+  bar.title = t('score') + ' · ' + value;
+  const pawns = Math.abs(score) / 100;
+  byId('bar-value').textContent = known && !mate(score)
+    ? pawns.toFixed(pawns >= 100 ? 0 : 1).replace('.', text(',', '.')) : value.replace('−','').replace('+','');
+}
+
+function paintBoard(game, mode, last, step, moves, score) {
+  const board = byId('board');
+  if (board.ariaLabel !== game.fen() || board.dataset.flipped !== String(flipped)) stopEffects(board);
   const check = game.isCheck();
   renderPlayer('player-top', flipped ? 'w' : 'b');
   renderPlayer('player-bottom', flipped ? 'b' : 'w');
-  byId('board').dataset.flipped = flipped;
-  byId('board').dataset.view = mode;
-  byId('board').querySelector('.move-badge')?.remove();
-  byId('board').ariaLabel = game.fen();
+  board.dataset.flipped = flipped;
+  board.dataset.view = mode;
+  board.querySelector('.move-badge')?.remove();
+  board.ariaLabel = game.fen();
   squares.forEach((square, index) => {
     const name = SQUARES[flipped ? 63 - index : index];
     const piece = game.get(name);
@@ -209,38 +254,215 @@ function renderBoard(row) {
     square.dataset.rank = index % 8 === 0 ? name[1] : '';
     square.dataset.file = index >= 56 ? name[0] : '';
     square.className = (index + Math.floor(index / 8)) % 2 ? 'square dark' : 'square light';
-    if (name === last.slice(0, 2) || name === last.slice(2, 4)) square.classList.add('last');
+    if (name === last?.slice(0, 2) || name === last?.slice(2, 4)) square.classList.add('last');
     if (check && piece?.type === 'k' && piece.color === game.turn()) square.classList.add('check');
+    if (piece?.color === game.turn()) square.classList.add('movable');
     const key = piece ? piece.color + piece.type : '';
-    if (square.dataset.piece === key) return;
+    if (square.dataset.piece === key && square.dataset.set === preferences.pieceSet) return;
     square.dataset.piece = key;
-    square.replaceChildren();
-    if (!piece) return;
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    const symbol = document.createElementNS(svg.namespaceURI, 'use');
-    symbol.setAttribute('href', '#piece-' + piece.type);
-    svg.setAttribute('class', 'piece ' + piece.color);
-    svg.append(symbol);
-    square.append(svg);
+    square.dataset.set = preferences.pieceSet;
+    square.replaceChildren(...(piece ? [pieceIcon(piece, preferences.pieceSet)] : []));
   });
-  if (row.step && last === row.move) {
-    const badge = mark(row.step.category);
+  if (mode !== 'alternative' && step && last === step.move) {
+    const badge = mark(step.category);
     badge.classList.add('move-badge');
-    byId('board').querySelector('[data-square="' + row.move.slice(2, 4) + '"]').append(badge);
+    board.querySelector('[data-square="' + last.slice(2, 4) + '"]').append(badge);
   }
+  input.update(game, flipped);
+  setBar(score);
   const arrows = byId('arrows');
-  // Compare both choices from the same position. The two other views show
-  // the actual resulting positions, including captures and promotions.
-  const moves = mode === 'compare' ? [...new Set([best, row.move])] : [];
+  arrows.dataset.phase = mode === 'alternative' ? 'running' : 'ready';
   drawArrows(arrows, moves, flipped, language);
   for (const group of arrows.querySelectorAll('[data-move]')) {
-    if (group.dataset.move !== best) group.dataset.played = '';
+    if (mode === 'compare' && group.dataset.move !== step.best) group.dataset.played = '';
+  }
+}
+
+function renderBoard(row) {
+  request?.abort();
+  const { step } = row;
+  const mode = !step && view === 'alternative' ? 'played' : view;
+  const game = new Chess(mode === 'played' ? row.after : row.before);
+  if (mode === 'alternative') game.move(step.best);
+  const last = mode === 'alternative' ? step.best : row.move;
+  const moves = mode === 'compare' && step ? [...new Set([step.best, row.move])]
+    : mode === 'played' && step?.reply ? [step.reply] : [];
+  const score = mode === 'compare' ? step?.scoreBefore : mode === 'played' ? step?.scoreAfter : null;
+  displayed = { mode, last };
+  paintBoard(game, mode, last, step, moves, score);
+  renderLine(game.fen(), mode === 'compare' ? step?.pv : mode === 'played' ? step?.replyPv : null);
+  if (mode === 'alternative') {
+    // The alternative is a different root. Its evaluation and suggested
+    // reply cannot be borrowed from the move played in the actual game.
+    evaluateLine(baseMoves(), state => {
+      setBar(state.score);
+      renderLine(game.fen(), state.pv);
+      drawArrows(byId('arrows'), state.reply ? [state.reply] : [], flipped, language);
+      byId('arrows').dataset.phase = state.final ? 'ready' : 'running';
+    });
   }
   for (const id of ['played', 'alternative', 'compare']) {
-    byId(id).disabled = !best && id !== 'played';
+    byId(id).disabled = !step && id === 'alternative';
     byId(id).setAttribute('aria-pressed', id === mode);
   }
 }
+
+// The compare view is BEFORE the selected move. The other two views are
+// AFTER either the recorded move or its replacement. Preserve the exact
+// prefix so that repetition, en passant and castling rights travel with it.
+function baseMoves() {
+  const prefix = record.moves.slice(0, current);
+  if (displayed.mode !== 'compare') prefix.push(displayed.last);
+  return prefix;
+}
+
+function evaluateLine(moves, receive) {
+  request?.abort();
+  request = new AbortController();
+  const { signal } = request;
+  analyzeVariation({ startFen:record.startFen, moves, ratings:record.ratings }, state => {
+    if (!signal.aborted) receive(state);
+  }, signal).catch(error => {
+    if (signal.aborted) return;
+    recordAnalysis(error instanceof ReviewEngineError ? error.code : 'analysis-failed', moves.length);
+    if (simulation) {
+      simulation.failed = true;
+      showAnalysis();
+    } else {
+      byId('arrows').dataset.phase = 'failed';
+      byId('variation').hidden = false;
+      byId('pv').textContent = t('failed');
+    }
+  });
+}
+
+function toggleSimulation(active) {
+  byId('analysis-state').hidden = byId('simulation-tools').hidden = byId('return').hidden = !active;
+  byId('views').hidden = byId('simulate').hidden = byId('hint').hidden = active;
+  byId('playback').disabled = active;
+  byId('board').closest('main').toggleAttribute('data-exploring', active);
+}
+
+function startSimulation() {
+  pause();
+  const base = baseMoves();
+  const game = new Chess(record.startFen);
+  for (const move of base) game.move(move);
+  simulation = { base, game, path:[], cursor:0 };
+  toggleSimulation(true);
+}
+
+function tryMove(uci, dropped = false) {
+  if (!simulation) startSimulation();
+  const { game, path, cursor } = simulation;
+  if (game.isGameOver()) return searchPosition();
+  const move = game.move(uci);
+  path.splice(cursor, path.length - cursor, move);
+  simulation.cursor++;
+  searchPosition();
+  playEffects(byId('board'), move, preferences, dropped);
+}
+
+function goToPly(index) {
+  const { game, path } = simulation;
+  if (index < 0 || index > path.length || index === simulation.cursor) return;
+  const forward = index === simulation.cursor + 1;
+  while (simulation.cursor > index) {
+    game.undo();
+    simulation.cursor--;
+  }
+  while (simulation.cursor < index) game.move(path[simulation.cursor++].lan);
+  searchPosition();
+  if (forward) playEffects(byId('board'), path[index - 1], preferences);
+}
+
+function renderBranch() {
+  const { path, cursor } = simulation;
+  byId('position').textContent = cursor + ' / ' + path.length;
+  byId('prev').disabled = byId('first').disabled = !cursor;
+  byId('next').disabled = byId('last').disabled = cursor === path.length;
+  const host = byId('branch-moves');
+  host.replaceChildren();
+  for (let i = 0; i <= path.length; i++) {
+    const button = document.createElement('button');
+    const move = path[i - 1];
+    button.textContent = move ? moveLabel(move) : text('Início','Start');
+    if (i === cursor) button.setAttribute('aria-current', 'step');
+    button.addEventListener('click', () => goToPly(i));
+    host.append(button);
+  }
+  const focus = host.children[cursor];
+  host.scrollLeft = focus.offsetLeft - (host.clientWidth - focus.offsetWidth) / 2;
+}
+
+function searchPosition() {
+  const { base, path, cursor } = simulation;
+  simulation.analysis = null;
+  simulation.failed = false;
+  renderBranch();
+  showAnalysis();
+  evaluateLine(base.concat(path.slice(0,cursor).map(move => move.lan)), state => {
+    simulation.analysis = state;
+    showAnalysis();
+  });
+}
+
+function moveLabel(move) {
+  return move.before.split(' ')[5] + (move.color === 'w' ? '. ' : '… ') + san(move.san);
+}
+
+function showAnalysis() {
+  const { game, path, cursor, analysis, failed } = simulation;
+  const step = cursor ? analysis?.step : null;
+  const last = path[cursor - 1];
+  const done = game.isGameOver();
+  const turn = game.turn() === 'w' ? text('Vez das brancas','White to move') : text('Vez das pretas','Black to move');
+  const outcome = game.isCheckmate() ? t('mate') : text('Empate','Draw');
+  const phase = failed ? 'failed' : analysis?.final ? 'done' : 'running';
+  byId('analysis-state').dataset.phase = phase;
+  byId('depth').textContent = failed ? t('failed') : done ? outcome : analysis?.depth
+    ? 'Stockfish · ' + text('prof. ', 'depth ') + analysis.depth : t('running') + '…';
+  byId('selected').className = (last?.color ?? game.turn()) === 'w' ? 'white' : 'black';
+  byId('selected').textContent = last ? moveLabel(last) : done ? outcome : turn;
+  renderCategory(step);
+  byId('fork-best').textContent = step ? san(step.bestSan) : '—';
+  byId('reply').disabled = !failed && !analysis?.reply;
+  byId('reply-move').textContent = failed ? t('retry') : analysis?.replySan ? san(analysis.replySan) : done ? outcome : '…';
+  byId('explanation').textContent = failed ? t('failed') : done ? outcome + '.' : !last
+    ? text('Mova uma peça ou jogue a resposta sugerida. A partida original permanece intacta.',
+      'Move a piece or play the suggested reply. The original game stays unchanged.')
+    : step ? explain(step, last.color) : t('pending');
+  renderLine(game.fen(), analysis?.pv);
+  byId('score').textContent = step ? scoreLabel(step.scoreBefore) + ' → ' + scoreLabel(step.scoreAfter)
+    : analysis ? scoreLabel(analysis.score) : '—';
+  // A separate board snapshot keeps active gestures stable during progressive
+  // updates, even when the same game object is advanced or rewound.
+  paintBoard(new Chess(game.fen()), 'simulation', last?.lan, step,
+    analysis?.reply ? [analysis.reply] : [], analysis?.score);
+}
+
+function renderCategory(step) {
+  byId('category').textContent = step ? t(step.category) : '—';
+  byId('category').style.setProperty('--tone', step ? categories[step.category][3] : 'var(--muted)');
+}
+
+function leaveSimulation() {
+  if (!simulation) return;
+  request?.abort();
+  simulation = null;
+  toggleSimulation(false);
+  input.clear();
+}
+
+byId('simulate').addEventListener('click', () => {
+  startSimulation();
+  searchPosition();
+});
+byId('return').addEventListener('click', () => seek(current));
+byId('reply').addEventListener('click', () => {
+  if (simulation.failed) searchPosition();
+  else if (simulation.analysis?.reply) tryMove(simulation.analysis.reply);
+});
 
 function mark(category) {
   const badge = document.createElement('span');
@@ -405,14 +627,11 @@ function navigate(index) {
   row.button.setAttribute('aria-current', 'step');
   revealMove();
   byId('selected').className = row.color === 'w' ? 'white' : 'black';
-  byId('selected').textContent = row.number + (row.color === 'w' ? '. ' : '… ') + san(row.san);
-  byId('category').textContent = step ? t(step.category) : '—';
-  byId('category').style.setProperty('--tone', step ? categories[step.category][3] : 'var(--muted)');
+  byId('selected').textContent = moveLabel(row);
+  renderCategory(step);
   byId('move').textContent = san(row.san);
   byId('best').textContent = step ? san(step.bestSan) : '—';
   byId('explanation').textContent = explain(step, row.color);
-  byId('pv').textContent = step ? principalLine(step) : '';
-  byId('variation').hidden = !byId('pv').textContent;
   byId('score').textContent = step ? scoreLabel(step.scoreBefore) + ' → ' + scoreLabel(step.scoreAfter) : '—';
   byId('prev').disabled = byId('first').disabled = !index;
   byId('next').disabled = byId('last').disabled = index === rows.length - 1;
@@ -440,28 +659,24 @@ function pause() {
 
 function seek(index) {
   pause();
+  const from = byId('board').ariaLabel;
+  leaveSimulation();
   navigate(index);
+  if (rows[index]) animateTransition(from);
+}
+
+function animateTransition(from) {
+  const row = rows[current];
+  const target = displayed.mode === 'compare' ? rows[current - 1] : row;
+  if (target && from === target.before) {
+    const lan = displayed.mode === 'alternative' ? displayed.last : target.move;
+    playEffects(byId('board'), new Chess(from).move(lan), preferences);
+  }
 }
 
 function playMove(index) {
   navigate(index);
-  if (reduceMotion.matches) return;
-  const { move, san } = rows[index];
-  function slide(from, to) {
-    const start = byId('board').querySelector('[data-square="' + from + '"]');
-    const end = byId('board').querySelector('[data-square="' + to + '"]');
-    const dx = start.offsetLeft - end.offsetLeft;
-    const dy = start.offsetTop - end.offsetTop;
-    end.querySelector('.piece')?.animate([
-      { transform: 'translate(' + dx + 'px,' + dy + 'px)', zIndex: 2 },
-      { transform: 'translate(0, 0)', zIndex: 2 },
-    ], { duration: 190, easing: 'ease-out' });
-  }
-  slide(move.slice(0, 2), move.slice(2, 4));
-  if (san.startsWith('O-O')) {
-    const long = san.startsWith('O-O-O');
-    slide((long ? 'a' : 'h') + move[1], (long ? 'd' : 'f') + move[1]);
-  }
+  playEffects(byId('board'), new Chess(rows[index].before).move(rows[index].move), preferences);
 }
 
 byId('playback').addEventListener('click', () => {
@@ -471,7 +686,7 @@ byId('playback').addEventListener('click', () => {
   playbackTimer = setInterval(() => {
     if (current < rows.length - 1) playMove(current + 1);
     if (current === rows.length - 1) pause();
-  }, 1100);
+  }, 1100 / preferences.animationSpeed);
   if (restart || byId('board').dataset.view !== 'played') playMove(restart ? 0 : current);
   else updatePlayback();
 });
@@ -498,7 +713,17 @@ function localize() {
   }
   buildTables();
   renderSummary();
+  if (simulation) {
+    rows[current].button.setAttribute('aria-current', 'step');
+    renderBranch();
+    return showAnalysis();
+  }
   navigate(current);
+}
+
+function recordAnalysis(reason, ply) {
+  const event = { reason, count: rows.length, ply };
+  chrome.runtime.sendMessage({ type: 'review-log', event }).catch(() => {});
 }
 
 async function load() {
@@ -506,6 +731,7 @@ async function load() {
   try {
     data = await readReview();
     if (data?.moves.length) {
+      record = data;
       const game = new Chess(data.startFen);
       flipped = data.viewer === 'b';
       for (const side of ['w', 'b']) {
@@ -523,7 +749,7 @@ async function load() {
   main.hidden = !rows.length;
   byId('empty').hidden = !!rows.length;
   localize();
-  if (!rows.length) return;
+  if (!rows.length) return recordAnalysis('invalid-game');
   try {
     await analyzeGame(data, step => {
       const row = rows[step.index];
@@ -533,12 +759,16 @@ async function load() {
       progress();
       renderSummary();
       renderChart();
-      if (current === step.index) navigate(current);
+      if (!simulation && current === step.index) navigate(current);
     }, controller.signal);
     status = 'done';
-  } catch {
+    recordAnalysis('ok');
+  } catch (error) {
     status = 'failed';
-    navigate(current);
+    if (!controller.signal.aborted) {
+      recordAnalysis(error instanceof ReviewEngineError ? error.code : 'analysis-failed', Math.min(analyzed + 1, rows.length));
+    }
+    if (!simulation) navigate(current);
   }
   progress();
 }
@@ -561,21 +791,29 @@ for (const id of ['summary', 'history']) {
 for (const id of ['played', 'alternative', 'compare']) {
   byId(id).addEventListener('click', () => {
     pause();
+    const from = byId('board').ariaLabel;
     view = id;
     renderBoard(rows[current]);
+    animateTransition(from);
   });
 }
-byId('first').addEventListener('click', () => seek(0));
-byId('last').addEventListener('click', () => seek(rows.length - 1));
-byId('prev').addEventListener('click', () => seek(current - 1));
-byId('next').addEventListener('click', () => seek(current + 1));
+document.querySelector('[data-settings]').addEventListener('click', pause);
+byId('first').addEventListener('click', () => simulation ? goToPly(0) : seek(0));
+byId('last').addEventListener('click', () => simulation ? goToPly(simulation.path.length) : seek(rows.length - 1));
+byId('prev').addEventListener('click', () => simulation ? goToPly(simulation.cursor - 1) : seek(current - 1));
+byId('next').addEventListener('click', () => simulation ? goToPly(simulation.cursor + 1) : seek(current + 1));
 byId('flip').addEventListener('click', () => {
   flipped = !flipped;
-  renderBoard(rows[current]);
+  if (simulation) showAnalysis();
+  else renderBoard(rows[current]);
 });
 byId('scrub').addEventListener('input', event => seek(Math.max(0, event.target.valueAsNumber - 1)));
 window.addEventListener('keydown', event => {
-  if (!rows.length || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (!rows.length || event.ctrlKey || event.altKey || event.metaKey || document.querySelector('dialog[open]')) return;
+  if (event.key === 'Escape') {
+    if (!input.clear() && simulation) seek(current);
+    return;
+  }
   if (event.key.toLowerCase() === 'k' || (event.key === ' ' && !event.target.closest('button'))) {
     event.preventDefault();
     if (!event.repeat) byId('playback').click();
@@ -590,10 +828,16 @@ window.addEventListener('keydown', event => {
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 window.addEventListener('pagehide', () => {
   pause();
+  request?.abort();
   controller.abort();
 });
 watchSettings(settings => {
-  if (settings.language === language) return;
+  const previous = preferences;
+  preferences = settings;
+  if (settings.animationSpeed !== previous.animationSpeed && playbackTimer !== null) pause();
+  if (!settings.animations || settings.pieceSet !== previous.pieceSet) stopEffects(byId('board'));
+  if (settings.language === language && settings.pieceSet === previous.pieceSet &&
+      settings.animationSpeed === previous.animationSpeed && settings.animations === previous.animations) return;
   language = settings.language;
   localize();
 });

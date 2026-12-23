@@ -6,6 +6,7 @@
   <title>Revisão da partida · ChessBestMove</title>
   <link rel="stylesheet" href="studio.css">
   <link rel="stylesheet" href="review.css">
+  <link rel="stylesheet" href="preferences.css">
   <script type="module" src="review.js"></script>
 </head>
 <body>
@@ -84,6 +85,7 @@
     <button id="language" type="button" data-label="language">
       <span lang="pt-BR">PT</span><span lang="en">EN</span>
     </button>
+    <button type="button" data-settings></button>
     <progress id="progress" data-label="progress" value="0" hidden></progress>
   </header>
 
@@ -95,10 +97,27 @@
 
   <main hidden>
     <section class="replay" data-label="replay">
-      <div id="player-top" class="player"></div>
-      <div class="surface">
-        <div id="board" role="img"></div>
-        <div id="arrows" aria-hidden="true"></div>
+      <div class="player-line">
+        <div id="player-top" class="player"></div>
+        <button id="simulate" data-label="simulateHelp">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.6"/><path d="M6 15V3m-4 4 4-4 4 4M6 14q0-4 6-4h3q4 0 4-4V3m-4 4 4-4 4 4"/></svg>
+          <span data-copy="simulate"></span>
+        </button>
+        <button id="return" data-label="returnHelp" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h9a6 6 0 0 1 0 12h-4M9 3 4 8l5 5"/></svg>
+          <span data-copy="return"></span>
+        </button>
+      </div>
+      <div class="board-frame">
+        <div id="evaluation-bar" role="meter" aria-valuemin="-100" aria-valuemax="100" data-label="score">
+          <div id="white-share"></div>
+          <span id="bar-value">—</span>
+        </div>
+        <div class="surface">
+          <div id="board" role="group"></div>
+          <div id="arrows" aria-hidden="true"></div>
+          <svg id="annotations" aria-hidden="true" viewBox="0 0 800 800"></svg>
+        </div>
       </div>
       <div id="player-bottom" class="player"></div>
       <nav data-label="replay">
@@ -136,6 +155,10 @@
 
     <aside data-label="report">
       <section class="panel detail">
+        <div id="analysis-state" hidden>
+          <strong data-copy="simulation"></strong>
+          <span id="depth" role="status"></span>
+        </div>
         <div class="section-heading" aria-live="polite">
           <h2 id="selected"></h2>
           <span id="category"></span>
@@ -145,8 +168,18 @@
           <button id="alternative"><span data-copy="best"></span><strong id="best"></strong></button>
           <button id="compare" data-copy="compare"></button>
         </div>
+        <div id="simulation-tools" hidden>
+          <div id="branch-moves" data-label="branch"></div>
+          <div class="suggestion">
+            <div><span data-copy="preferred"></span><strong id="fork-best"></strong></div>
+            <button id="reply"><span data-copy="reply"></span><strong id="reply-move"></strong>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+            </button>
+          </div>
+        </div>
         <p id="explanation"></p>
         <p id="variation"><span data-copy="line"></span><strong id="pv"></strong></p>
+        <p id="hint" data-copy="hint"></p>
       </section>
 
       <section class="panel report">
@@ -186,6 +219,10 @@
       </section>
     </aside>
   </main>
+  <dialog id="promotion" aria-labelledby="promotion-title">
+    <h2 id="promotion-title" data-copy="promote"></h2>
+    <div id="choices"></div>
+  </dialog>
   <footer data-copy="footer"></footer>
 </body>
 </html>

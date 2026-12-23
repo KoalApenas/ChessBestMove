@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Diagnóstico · ChessBestMove</title>
+  <link rel="stylesheet" href="diagnostics.css">
+  <link rel="stylesheet" href="preferences.css">
+  <script type="module" src="diagnostics.js"></script>
+</head>
+<body>
+  <header>
+    <img src="icon32.png" alt="" width="32" height="32">
+    <strong>Chess<span>BestMove</span></strong>
+    <small id="version"></small>
+    <button id="language" type="button">EN</button>
+    <button type="button" data-settings></button>
+  </header>
+  <main>
+    <div class="title">
+      <h1 data-en="Review diagnostics">Diagnóstico da revisão</h1>
+      <button id="clear" type="button" disabled data-en="Clear log">Limpar registros</button>
+    </div>
+    <p data-en="Only the last 32 events in this browser session are kept. Anyone with access to this browser profile can view them.">Apenas os últimos 32 registros desta sessão ficam no navegador. Quem tiver acesso a este perfil poderá consultá-los.</p>
+    <p data-en="No names, game IDs, positions or moves are logged. The log stays on this device.">O registro não inclui nomes, identificadores de partidas, posições ou lances. Os dados ficam neste dispositivo.</p>
+    <p id="empty" role="status" hidden data-en="No events yet. Start a review from a finished game to see its progress here.">Nenhum registro ainda. Inicie uma revisão em uma partida encerrada para acompanhar as etapas aqui.</p>
+    <p id="error" role="status" hidden data-en="Could not access the local log. Reload this page to retry.">Não foi possível acessar o registro local. Recarregue esta página para tentar de novo.</p>
+    <ol id="entries" aria-label="Mais recentes primeiro" data-label-en="Newest first"></ol>
+  </main>
+</body>
+</html>
