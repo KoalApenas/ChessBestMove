@@ -62,7 +62,7 @@ export function stopEffects(board) {
   for (const node of board.querySelectorAll('.departing, .impact')) node.remove();
 }
 
-// Called with a validated chess.js Move after painting its resulting board.
+// Called with a validated move after painting its resulting board.
 export function playEffects(board, move, settings, dropped = false) {
   stopEffects(board);
   if (settings.audio) {
@@ -73,6 +73,7 @@ export function playEffects(board, move, settings, dropped = false) {
   if (!ms) return;
   const cell = name => board.querySelector('[data-square="' + name + '"]');
   function slide(from, to) {
+    if (from === to) return;
     const origin = cell(from);
     const target = cell(to);
     const dx = origin.offsetLeft - target.offsetLeft;
@@ -84,7 +85,12 @@ export function playEffects(board, move, settings, dropped = false) {
     ], { id:'chess-move', duration:ms, easing:'cubic-bezier(.21,.58,.28,1)' });
   }
   if (!dropped) slide(move.from, move.to);
-  if (move.san.startsWith('O-O')) {
+  if (move.rookFrom) {
+    // Chess960 uses the rook as the drop target. Either piece may stay
+    // put, and the king and rook can even exchange squares.
+    if (dropped) slide(move.rookFrom, move.to);
+    slide(move.rookFrom, move.rookTo);
+  } else if (move.san.startsWith('O-O')) {
     const long = move.san.startsWith('O-O-O');
     slide((long ? 'a' : 'h') + move.from[1], (long ? 'd' : 'f') + move.from[1]);
   }

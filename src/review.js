@@ -1,4 +1,5 @@
-import { Chess, SQUARES } from 'chess.js';
+import { SQUARES } from 'chess.js';
+import { is960, reviewChess } from './review-chess.js';
 import { drawArrows } from './arrows.js';
 import { defaults, watchSettings, setSettings } from './settings.js';
 import { setupPreferences } from './preferences.js';
@@ -51,6 +52,8 @@ const copy = {
   promote: ['Promover peão', 'Promote pawn'],
   hint: ['Mova uma peça para simular. Arraste com o botão direito para desenhar setas.',
     'Move a piece to try a line. Drag with the right button to draw arrows.'],
+  hint960: ['Para rocar no Chess960, mova o rei sobre a torre. Arraste com o botão direito para desenhar setas.',
+    'To castle in Chess960, move your king onto the rook. Right-drag to draw arrows.'],
   play: ['Reproduzir (K)', 'Play (K)'],
   pause: ['Pausar (K)', 'Pause (K)'],
   replayAgain: ['Reproduzir novamente (K)', 'Play again (K)'],
@@ -147,7 +150,7 @@ function explain(step, color) {
 }
 
 function principalLine(step) {
-  const game = new Chess(step.before);
+  const game = reviewChess(step.before);
   const line = [];
   for (const move of step.pv.slice(0, 5)) {
     try { line.push(san(game.move(move).san)); }
@@ -241,14 +244,21 @@ function setBar(score) {
 
 function paintBoard(game, mode, last, step, moves, score) {
   const board = byId('board');
-  if (board.ariaLabel !== game.fen() || board.dataset.flipped !== String(flipped)) stopEffects(board);
+  const fen = game.fen();
+  if (board.ariaLabel !== fen || board.dataset.flipped !== String(flipped)) stopEffects(board);
+  const frc = is960(fen);
+  byId('hint').hidden = mode === 'simulation' && !frc;
+  byId('hint').textContent = t(frc ? 'hint960' : 'hint');
+  // Compare shows the gesture to play (king to rook in Chess960). Once
+  // castled, the badge belongs on the king, even if it stayed in place.
+  const target = mode === 'compare' && last?.rookFrom ? last.rookFrom : last?.to;
   const check = game.isCheck();
   renderPlayer('player-top', flipped ? 'w' : 'b');
   renderPlayer('player-bottom', flipped ? 'b' : 'w');
   board.dataset.flipped = flipped;
   board.dataset.view = mode;
   board.querySelector('.move-badge')?.remove();
-  board.ariaLabel = game.fen();
+  board.ariaLabel = fen;
   squares.forEach((square, index) => {
     const name = SQUARES[flipped ? 63 - index : index];
     const piece = game.get(name);
@@ -256,7 +266,8 @@ function paintBoard(game, mode, last, step, moves, score) {
     square.dataset.rank = index % 8 === 0 ? name[1] : '';
     square.dataset.file = index >= 56 ? name[0] : '';
     square.className = (index + Math.floor(index / 8)) % 2 ? 'square dark' : 'square light';
-    if (name === last?.slice(0, 2) || name === last?.slice(2, 4)) square.classList.add('last');
+    if (name === last?.from || name === target ||
+        (mode !== 'compare' && (name === last?.rookFrom || name === last?.rookTo))) square.classList.add('last');
     if (check && piece?.type === 'k' && piece.color === game.turn()) square.classList.add('check');
     if (piece?.color === game.turn()) square.classList.add('movable');
     const key = piece ? piece.color + piece.type : '';
@@ -265,10 +276,10 @@ function paintBoard(game, mode, last, step, moves, score) {
     square.dataset.set = preferences.pieceSet;
     square.replaceChildren(...(piece ? [pieceIcon(piece, preferences.pieceSet)] : []));
   });
-  if (mode !== 'alternative' && step && last === step.move) {
+  if (mode !== 'alternative' && step && last?.lan === step.move) {
     const badge = mark(step.category);
     badge.classList.add('move-badge');
-    board.querySelector('[data-square="' + last.slice(2, 4) + '"]').append(badge);
+    board.querySelector('[data-square="' + target + '"]').append(badge);
   }
   input.update(game, flipped);
   setBar(score);
@@ -284,10 +295,9 @@ function renderBoard(row) {
   request?.abort();
   const { step } = row;
   const mode = !step && view === 'alternative' ? 'played' : view;
-  const game = new Chess(mode === 'played' ? row.after : row.before);
-  if (mode === 'alternative') game.move(step.best);
-  const last = mode === 'alternative' ? step.best : row.move;
-  const moves = mode === 'compare' && step ? [...new Set([step.best, row.move])]
+  const game = reviewChess(mode === 'played' ? row.after : row.before);
+  const last = mode === 'alternative' ? game.move(step.best) : row.played;
+  const moves = mode === 'compare' && step ? [...new Set([step.best, row.played.lan])]
     : mode === 'played' && step?.reply ? [step.reply] : [];
   const score = mode === 'compare' ? step?.scoreBefore : mode === 'played' ? step?.scoreAfter : null;
   displayed = { mode, last };
@@ -314,7 +324,7 @@ function renderBoard(row) {
 // prefix so that repetition, en passant and castling rights travel with it.
 function baseMoves() {
   const prefix = record.moves.slice(0, current);
-  if (displayed.mode !== 'compare') prefix.push(displayed.last);
+  if (displayed.mode !== 'compare') prefix.push(displayed.last.lan);
   return prefix;
 }
 
@@ -340,7 +350,7 @@ function evaluateLine(moves, receive) {
 
 function toggleSimulation(active) {
   byId('analysis-state').hidden = byId('simulation-tools').hidden = byId('return').hidden = !active;
-  byId('views').hidden = byId('simulate').hidden = byId('hint').hidden = active;
+  byId('views').hidden = byId('simulate').hidden = active;
   byId('playback').disabled = active;
   byId('board').closest('main').toggleAttribute('data-exploring', active);
 }
@@ -348,7 +358,7 @@ function toggleSimulation(active) {
 function startSimulation() {
   pause();
   const base = baseMoves();
-  const game = new Chess(record.startFen);
+  const game = reviewChess(record.startFen);
   for (const move of base) game.move(move);
   simulation = { base, game, path:[], cursor:0 };
   toggleSimulation(true);
@@ -439,7 +449,7 @@ function showAnalysis() {
     : analysis ? scoreLabel(analysis.score) : '—';
   // A separate board snapshot keeps active gestures stable during progressive
   // updates, even when the same game object is advanced or rewound.
-  paintBoard(new Chess(game.fen()), 'simulation', last?.lan, step,
+  paintBoard(reviewChess(game.fen()), 'simulation', last, step,
     analysis?.reply ? [analysis.reply] : [], analysis?.score);
 }
 
@@ -671,14 +681,13 @@ function animateTransition(from) {
   const row = rows[current];
   const target = displayed.mode === 'compare' ? rows[current - 1] : row;
   if (target && from === target.before) {
-    const lan = displayed.mode === 'alternative' ? displayed.last : target.move;
-    playEffects(byId('board'), new Chess(from).move(lan), preferences);
+    playEffects(byId('board'), displayed.mode === 'alternative' ? displayed.last : target.played, preferences);
   }
 }
 
 function playMove(index) {
   navigate(index);
-  playEffects(byId('board'), new Chess(rows[index].before).move(rows[index].move), preferences);
+  playEffects(byId('board'), rows[index].played, preferences);
 }
 
 byId('playback').addEventListener('click', () => {
@@ -734,14 +743,15 @@ async function load() {
     data = await readReview();
     if (data?.moves.length) {
       record = data;
-      const game = new Chess(data.startFen);
+      const game = reviewChess(data.startFen);
       flipped = data.viewer === 'b';
       for (const side of ['w', 'b']) {
         if (typeof data.players?.[side] === 'string') players[side] = data.players[side].trim();
       }
       rows = data.moves.map((uci, index) => {
-        const { before, after, san, color, lan } = game.move(uci);
-        return { before, after, san, color, move: lan, number: Number(before.split(' ')[5]), time: data.times?.[index] };
+        const played = game.move(uci);
+        const { before, after, san, color } = played;
+        return { before, after, san, color, played, number: Number(before.split(' ')[5]), time: data.times?.[index] };
       });
     }
     status = rows.length ? 'running' : 'empty';

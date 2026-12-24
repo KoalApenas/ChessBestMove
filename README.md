@@ -1,16 +1,16 @@
 # ChessBestMove
 
-Review standard chess games for free in Chrome or Brave. Step through a finished game, try a different move and see how Stockfish evaluates the new position. For practice, pick a side and a playing style.
+Review finished Chess.com games for free in Chrome or Brave, including **Odds Chess** and **Chess960**. Step through the game, try a different move and see how Stockfish evaluates the new position. For practice, pick a side and a playing style.
 
 **Built by Codex, an AI by OpenAI. The extension may contain errors.** Check the suggestions before relying on them. ChessBestMove is an independent project with no affiliation with Chess.com.
 
-[Download ChessBestMove 2.0.2](https://github.com/KoalApenas/ChessBestMove/releases/download/v2.0.2/ChessBestMove-v2.0.2.zip) · [Release history](https://github.com/KoalApenas/ChessBestMove/releases)
+[Download ChessBestMove 2.1.0](https://github.com/KoalApenas/ChessBestMove/releases/download/v2.1.0/ChessBestMove-v2.1.0.zip) · [Release history](https://github.com/KoalApenas/ChessBestMove/releases)
 
 ![Exploring a variation with the evaluation bar on the left and an arrow showing Stockfish’s suggested reply](docs/simulacao.png)
 
 ## Installation
 
-1. Download **ChessBestMove-v2.0.2.zip** from the [latest release](https://github.com/KoalApenas/ChessBestMove/releases/latest). Extract it to a folder you plan to keep.
+1. Download **ChessBestMove-v2.1.0.zip** from the [latest release](https://github.com/KoalApenas/ChessBestMove/releases/latest). Extract it to a folder you plan to keep.
 2. Open `chrome://extensions` or `brave://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and select the extracted folder containing `manifest.json`.
 4. Pin the knight icon to your browser toolbar and open the extension. Select **EN** for English or **PT** for Portuguese. Your choice applies to the popup, practice board and game review.
@@ -50,7 +50,7 @@ Open the popup on the game tab. The message below **My color** tells you how man
 - **Auto** uses your player identity and the colors of the clocks. If those are unavailable, it assumes you’re at the bottom of the board. Select your side manually if detection fails. Local practice remembers the last manual selection and defaults to White.
 - **Waiting for…** means it’s the other side’s turn. If it’s your turn and the popup shows the wrong color, choose **Auto** or correct the selection.
 - **Position unavailable** means you should open the **Moves** tab and wait for the animation to finish. If the board or engine is unavailable, or the popup shows no message, reload the game tab. Check that the extension has access to Chess.com.
-- If you see **Open a game** during a game, check that you’re using version 1.3.2 or later and reload the tab. Chess.com sometimes changes the address from `/game/live/123` to `/game/123`. The extension recognizes both as the same game.
+- If you see **Open a game** during a game, update the extension and reload the tab. The extension recognizes both the long and short forms of Chess.com game links.
 
 If the game ends as **Game aborted** before the first move, the popup reports how many arrows it detected in the starting position. The tab must be in the foreground with the arrows in view. This count lives in the tab’s memory until you reload or switch games. **No arrows recorded** means the extension couldn’t confirm that any were visible. Diagnostics can’t recover data from earlier versions.
 
@@ -70,7 +70,7 @@ If the game ends as **Game aborted** before the first move, the popup reports ho
 
 When a game ends, **Free review** appears in the lower-right corner, even with hints off. It works for finished rated and unrated games, bot games and local practice. Stockfish 18 Lite analyzes moves on your device without using a paid review or sending the game to an API.
 
-The extension needs the move history. Open **Moves** if the list is hidden. The review button stays hidden for games recognized as aborted without a move. Variants with special starting positions may not work.
+The extension needs the move history. Open **Moves** if the list is hidden. The review button stays hidden for games recognized as aborted without a move.
 
 - Your side starts at the bottom. Player names appear beside the board and in **Summary** and **Moves**. The extension uses your player identity and clock colors when available. If it can’t identify your account, it assumes you were the player initially at the bottom. Local practice uses the side selected when you open the review. Press **F** to flip the board.
 - Click **Play** or press **K** to start or pause playback. At the end, press it again to restart. Use **Next move** or the right arrow key to step forward and watch captures animate. Jump to a move using the chart, move list or arrow keys.
@@ -80,12 +80,20 @@ The extension needs the move history. Open **Moves** if the list is hidden. The 
 
 ![Review of a knight sacrifice with an arrow showing the reply and a summary of move categories](docs/revisao.png)
 
+### Custom starting positions
+
+Click **Free review** as usual. ChessBestMove detects the starting position automatically from the finished game. If it needs more information, it may briefly open **Share → PGN** to read the starting position (FEN) from the game’s headers. The separate FEN box shows the currently selected position. If detection fails, let the full move list load, close any dialogs and retry.
+
+Post-game review and exploration support **Odds Chess**, **Chess960** and other 8×8 setups that use ordinary chess rules or Chess960 castling. Each side needs one king and can have up to 16 pieces, including at most eight pawns. A review needs a valid starting position and 1–4,096 legal half-moves. Variants with different moves or winning conditions are unsupported. Live hints and local practice remain designed for standard chess.
+
 ### Explore a variation
 
 1. Choose a starting position. **Compare** starts before the selected move, **Played** after the actual move and **Best** after the engine’s preferred move.
 2. Drag a piece or click its starting and destination squares. To see the suggested reply first, select **Explore**. With the board focused, you can use the arrow keys and **Enter** to play.
 3. The evaluation bar on the left follows the board orientation. The larger area shows which side is ahead. Scores are in pawns, and **M** means forced mate. A badge grades the move you just played. A translucent arrow shows the opponent’s reply. Select **Best reply** to try it.
 4. Use the navigation controls to undo and redo moves. Playing a different move after going back replaces the rest of the variation. **Back to game** restores the original position. Your game history, chart and accuracy stay intact.
+
+**To castle in Chess960**, drag the king onto the rook or click the king and then the rook. The arrow points to that rook, even if the king stays on its square. The move list shows **O-O** or **O-O-O**.
 
 **Right-drag** to draw an orange arrow or right-click to circle a square. Hold **Shift** for red, **Ctrl** for blue or **Alt** for green. Repeat the gesture to remove a mark. Left-click or press **Esc** to clear all marks. If nothing is selected or marked, **Esc** exits exploration.
 
@@ -97,7 +105,7 @@ The summary, move list and board share the same badge colors and symbols. **Best
 
 Before grading, the extension checks that the displayed position belongs to the game’s move sequence. When you switch games in the same tab, the current history takes priority even if the previous game was longer. Local Stockfish compares two lines at a maximum depth of 14 and a limit of 90,000 nodes per position. Analysis time depends on your device.
 
-**Book** identifies known opening moves and displays the ECO code and opening name. The local index contains 7,982 positions from 3,865 lines in the [Lichess openings database](https://github.com/lichess-org/chess-openings/tree/48a8c0e733facfdc9a3723fe882e51ec28014074). It recognizes transpositions and checks the side to move, castling rights and *en passant* availability. Known opening traps can still receive an error or mate label.
+**Book** identifies known opening moves and displays the ECO code and opening name only for games that start from the standard position. The local index contains 7,982 positions from 3,865 lines in the [Lichess openings database](https://github.com/lichess-org/chess-openings/tree/48a8c0e733facfdc9a3723fe882e51ec28014074). It recognizes transpositions and checks the side to move, castling rights and *en passant* availability. Known opening traps can still receive an error or mate label.
 
 **Brilliant** requires a piece or exchange sacrifice in a competitive position. The review checks legal captures and recaptures even if the opponent declined the sacrifice. It checks how close the move was to the best choice, whether the position remains viable and whether another move would have won easily. In endgames, the best line must also be significantly better than the second choice. These criteria follow [Chess.com’s explanation of brilliant moves](https://www.chess.com/article/view/how-to-play-a-brilliant-move).
 
@@ -144,6 +152,8 @@ Open **ChessBestMove → Diagnostics** to check how the extension read moves, op
 
 The extension stores language, color, personality and switch settings in `storage.local`. It reads the board, player information and move history in the current tab. When you request a review, it saves the starting position, moves, your side, player names, ratings and available times in `storage.session`. It keeps up to 20 reviews per browser session. Ratings are used only to grade moves locally.
 
+The **Share → PGN** fallback runs only when you request a review of a finished game. It reads the preview locally. The extension never copies, downloads, saves or sends the full PGN.
+
 An `offscreen` document runs the hint engine in a Web Worker. The extension bundles the code and WebAssembly and keeps up to 64 hint results in memory. It requires no account of its own and has no ads or telemetry.
 
 With Default hints enabled, the extension sends each new position’s FEN and search depth to `https://stockfish.online/api/s/v2.php` on the selected side’s turn. The request omits cookies, your username and the game URL. The server receives your IP address as part of the connection. For fully local analysis, choose another personality before turning on hints.
@@ -160,6 +170,8 @@ npm run build
 
 Load `dist/` as an unpacked extension. The build also writes the release ZIP to the project root.
 
+The unit tests check all 960 starting layouts, castling rights, illegal setups and castling with a stationary king or rook. Engine tests use the bundled Stockfish to verify Chess960 moves in reviews and variations.
+
 The source includes the opening index. To rebuild it, run `node scripts/generate-opening-book.js` with an internet connection. The script downloads five tables from a pinned revision of the CC0 database and generates `src/opening-data.json`.
 
 ### Integration tests
@@ -173,6 +185,7 @@ node scripts/browser-test.js --online
 The default browser run blocks the API to exercise the local engine. The last command also tests the real API with the starting position. To run with Brave, set `BROWSER_PATH` to its executable path. Tests use temporary profiles, the bundled WebAssembly engine and local test pages that reproduce the board elements. They never open a game against a person.
 
 - Review tests cover Portuguese and English, opening badges, player names, times, ratings and categories. They check capture animations on consecutive moves, including the last move of a game. A game-switching test leaves a 42-ply move list on screen during navigation, then loads a 31-ply game. It checks the full sequence and the explanation of a declined sacrifice.
+- Custom setup tests replay an anonymized 57-ply Odds Chess game through checkmate using the PGN preview. They also check direct Chess960 detection, castling by click and drag, and undo and redo after castling.
 - Exploration tests cover clicks, dragging, keyboard controls, search cancellation, checkmate, underpromotion, *en passant*, annotations, original game preservation and the evaluation bar in both orientations. Other tests check all 60 additional SVGs, palettes, saved preferences, synthesized sounds, animation speed and local diagnostics.
 - Browser tests simulate Chess.com’s URL change, direct navigation to the short URL and switching from White to **Auto**. They check both hints for Black and both opening hints for White, including legality, opacity, visible arrow pixels and removal after an abort with no moves. They also check the post-game arrow count, switching games and a page that makes the arrows transparent.
 

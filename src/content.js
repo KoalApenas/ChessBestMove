@@ -5,6 +5,7 @@ import { readSeat, reviewSeats, viewerColor, captureTimes } from './review-data.
 import { connectCoach } from './coach.js';
 import { drawArrows } from './arrows.js';
 import { hideReview, showReview } from './review-prompt.js';
+import { boardSetup, readSetupDialog } from './review-setup.js';
 import { DEFAULT_POSITION } from 'chess.js';
 
 start();
@@ -37,7 +38,7 @@ function siteFen(board) {
 
 function start() {
   let board, route, history, seen, flipped, frame, preferences, showing = [];
-  let finished = false, review = null, seats, lastResult;
+  let finished = false, review = null, seats, lastResult, exported;
   let turn = null, side = null, phase = 'off';
   let aborted = false, openingArrows = 0;
   const overlay = document.createElement('div');
@@ -123,6 +124,7 @@ function start() {
     aborted = false;
     openingArrows = 0;
     seats = undefined;
+    exported = undefined;
     finished = false;
     history = new GameHistory();
     coach.setPosition(null);
@@ -185,7 +187,8 @@ function start() {
     const raw = eligible && !ended ? siteFen(board) : null;
     if (!aborted && route.kind === 'live' && ended && !moves.length && !review &&
         !history.record?.moves.length && abortVisible(route.id)) aborted = true;
-    const signature = JSON.stringify([raw, placement, moves, eligible, ended, color, aborted]);
+    const setup = (ended || finished) && !aborted ? boardSetup(board) : null;
+    const signature = JSON.stringify([raw, placement, moves, eligible, ended, color, aborted, setup, exported?.fen]);
     if (seen === signature) return align();
     const record = (ended || finished) && moves.length ? history.record
       : placement ? history.capture(placement, moves)
@@ -202,17 +205,31 @@ function start() {
         return;
       }
       const diagnostic = { icons: plies.filter(node => node.querySelector('[data-figurine]')).length };
-      review = completedGame(moves, placement, record, review, diagnostic);
+      const start = exported?.list === listKey ? exported.fen : setup?.fen;
+      review = completedGame(moves, placement, record, review, diagnostic, start);
+      if (!review && setup?.explicit && !start && moves.length) diagnostic.reason = 'invalid-setup';
       if (review && plies.length) lastResult = { key: route.key, first: new WeakRef(plies[0]), moves: listKey };
       if (review) captureTimes(review, plies);
-      showReview(review, route.key, () => {
-        // A click may race the next animation frame after navigation.
-        const current = historyPlies(route.id);
-        if (route.key !== gameRoute(location.href)?.key || !board.isConnected || !matchesGame(route, board) ||
-            historyMoves(current).join(' ') !== listKey) return null;
+      // Either the user click or the PGN dialog can race a page transition.
+      const source = board, session = route;
+      const unchanged = current => source === board && source.isConnected &&
+        session.key === gameRoute(location.href)?.key && matchesGame(session, source) &&
+        historyMoves(current).join(' ') === listKey;
+      showReview(review, session.key, () => {
+        const current = historyPlies(session.id);
+        if (!unchanged(current)) return null;
         return { players: seats.players, ratings: seats.ratings, viewer: viewerColor(seats),
           times: captureTimes(review, current) };
-      }, plies.length > 0, diagnostic);
+      }, plies.length > 0, diagnostic, async signal => {
+        // Opening Moves can remove the result from Info. The verified end
+        // belongs to this board and game until reset() clears it.
+        if (!finished || setup?.unsupported || !unchanged(historyPlies(session.id))) return;
+        const fen = await readSetupDialog(session, setup?.chess960, signal);
+        if (!fen || signal.aborted || !unchanged(historyPlies(session.id))) return;
+        exported = { list:listKey, fen };
+        seen = null;
+        schedule();
+      });
       seen = signature;
       return;
     }

@@ -1,6 +1,6 @@
 {
   "name": "chessbestmove",
-  "version": "2.0.2",
+  "version": "2.1.0",
   "description": "Chess training and game review with Stockfish for Chrome and Brave.",
   "type": "module",
   "private": true,
@@ -11,7 +11,8 @@
     "test:browser": "npm run build && node scripts/browser-test.js"
   },
   "dependencies": {
-    "chess.js": "1.4.0"
+    "chess.js": "1.4.0",
+    "chessops": "0.15.2"
   },
   "devDependencies": {
     "@resvg/resvg-js": "2.6.2",

@@ -1,24 +1,40 @@
 import { watchSettings } from './settings.js';
 
 let panel, openButton, dismiss, record, details, key, hiddenKey, waiting, failure, opening, fallback, language = 'pt';
-let hasList = false, diagnostic;
+let hasList = false, diagnostic, recover, pending;
+
+function stopWaiting() {
+  clearTimeout(fallback);
+  pending?.abort();
+  pending = null;
+  waiting = false;
+}
+
+function requestSetup() {
+  if (!waiting || record || !hasList || !recover || pending) return;
+  pending = new AbortController();
+  // A missing or unavailable export uses the regular bounded retry UI.
+  recover(pending.signal).catch(() => {});
+}
 
 export function hideReview() {
-  clearTimeout(fallback);
+  stopWaiting();
   panel?.remove();
-  record = details = diagnostic = null;
-  waiting = false;
+  record = details = diagnostic = recover = null;
   key = hiddenKey = null;
 }
 
 function translate() {
   const en = language === 'en';
   openButton.textContent = waiting ? (en ? 'Reading moves…' : 'Lendo lances…')
+    : failure === 'setup' ? (en ? 'Starting position unavailable · Retry' : 'Posição inicial indisponível · Tentar de novo')
     : failure === 'history' ? (en ? 'Could not read moves · Retry' : 'Falha ao ler lances · Tentar de novo')
     : failure === 'missing' ? (en ? 'Open the Moves tab' : 'Abra a aba de lances')
     : failure === 'open' ? (en ? 'Retry review' : 'Tentar novamente')
     : en ? 'Free review' : 'Revisar grátis';
-  openButton.title = failure === 'history'
+  openButton.title = failure === 'setup'
+    ? (en ? 'Close any open dialogs, open Moves and retry.' : 'Feche as janelas de diálogo, abra Lances e tente novamente.')
+    : failure === 'history'
     ? (en ? 'Could not verify the move list. Open Diagnostics in ChessBestMove for details.'
       : 'Não foi possível conferir os lances. Abra Diagnóstico na extensão ChessBestMove para ver os detalhes.')
     : en ? 'Analyze locally with Stockfish' : 'Analisar localmente com Stockfish';
@@ -47,8 +63,7 @@ function createPrompt() {
   dismiss = document.createElement('button');
   dismiss.textContent = '×';
   dismiss.addEventListener('click', () => {
-    clearTimeout(fallback);
-    waiting = false;
+    stopWaiting();
     hiddenKey = key;
     panel.remove();
   });
@@ -70,12 +85,13 @@ function createPrompt() {
     fallback = setTimeout(() => {
       if (!waiting) return;
       if (record) return launch();
-      waiting = false;
-      failure = hasList ? 'history' : 'missing';
+      stopWaiting();
+      failure = !hasList ? 'missing' : diagnostic?.reason === 'invalid-setup' ? 'setup' : 'history';
       reportFailure(diagnostic?.reason ?? (hasList ? 'unreadable' : 'missing-list'));
       translate();
     }, record ? 800 : 2500);
     if (!hasList && moves?.getAttribute('aria-selected') !== 'true') moves?.click();
+    requestSetup();
   });
   strip.append(openButton, dismiss);
   root.append(style, strip);
@@ -92,8 +108,7 @@ function reportFailure(reason) {
 
 async function launch() {
   if (opening) return;
-  clearTimeout(fallback);
-  waiting = false;
+  stopWaiting();
   const current = key;
   opening = openButton.disabled = true;
   try {
@@ -115,11 +130,10 @@ async function launch() {
   }
 }
 
-export function showReview(game, session = 'local', readDetails, listVisible = false, report) {
+export function showReview(game, session = 'local', readDetails, listVisible = false, report, recoverSetup) {
   if (!panel) createPrompt();
   if (session !== key) {
-    clearTimeout(fallback);
-    waiting = false;
+    stopWaiting();
     failure = null;
   } else if ((!record && game) || hasList !== listVisible) failure = null;
   hasList = listVisible;
@@ -127,7 +141,9 @@ export function showReview(game, session = 'local', readDetails, listVisible = f
   record = game;
   details = readDetails;
   diagnostic = report;
+  recover = recoverSetup;
   if (waiting && game && hiddenKey !== key) launch();
+  else requestSetup();
   translate();
   if (!panel.isConnected && hiddenKey !== key) document.body.append(panel);
 }

@@ -334,6 +334,7 @@ tr :first-child:is(td, th) { width: 49%; text-align: left; padding-left: 17px; c
 #board button[aria-pressed=true] { background: color-mix(in srgb, var(--square), #bce242 78%); }
 #board .square.legal { background: radial-gradient(#091d32a3 18%, transparent 20%), var(--square); }
 #board .square:is(.capture,.legal) { cursor: pointer; }
+#board .square.castle-target { box-shadow: inset 0 0 0 .55cqw #10243799; }
 #board .square.hover-target { box-shadow: inset 0 0 0 .5cqw #10243799; }
 #board .piece.dragging { z-index: 8; filter: drop-shadow(0 7px 5px #0005); }
 #board .move-badge { pointer-events: none; }

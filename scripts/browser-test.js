@@ -8,6 +8,8 @@ import { reviewSwitchTest } from './review-switch-test.js';
 import { reviewCompletionTest } from './review-completion-test.js';
 import { preferencesTest } from './preferences-test.js';
 import { simulationTest } from './simulation-test.js';
+import { review960Test } from './review-960-test.js';
+import { reviewSetupTest } from './review-setup-test.js';
 
 const extension = resolve(process.env.EXTENSION_DIR || 'dist');
 const browser = process.env.BROWSER_PATH;
@@ -190,6 +192,8 @@ try {
   await reviewSwitchTest(context, pieceHtml);
   await reviewCompletionTest(context, pieceHtml);
   await simulationTest(context, url);
+  await review960Test(context, url);
+  await reviewSetupTest(context, pieceHtml);
   await preferencesTest(context, url);
   assert.deepEqual(errors, []);
 } finally {

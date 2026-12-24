@@ -14,6 +14,7 @@ const reasons = {
   'board-mismatch': ['A lista não corresponde ao tabuleiro', 'Moves do not match the board'],
   'missing-list': ['Lista de lances ausente', 'Move list missing'],
   'invalid-game': ['Partida inválida', 'Invalid game'],
+  'invalid-setup': ['Posição inicial indisponível ou inválida', 'Starting position missing or invalid'],
   'open-failed': ['Não foi possível abrir a aba', 'Could not open the tab'],
   engine: ['Falha no motor local', 'Local engine failed'],
   timeout: ['Tempo de espera esgotado', 'Timed out'],

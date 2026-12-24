@@ -31,9 +31,9 @@ function materialOffer(before, move, after, replies) {
 }
 
 // Use the same tactical evidence for live ordering and post-game labels.
-export function inspectMove(move) {
-  const before = new Chess(move.before);
-  const after = new Chess(move.after);
+export function inspectMove(move, board = fen => new Chess(fen)) {
+  const before = board(move.before);
+  const after = board(move.after);
   const replies = after.moves();
   if (!replies.length || after.isInsufficientMaterial() || after.isDrawByFiftyMoves()) {
     return { offer: 0, fork: false, mate: false };

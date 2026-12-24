@@ -1,5 +1,6 @@
-import { Chess, DEFAULT_POSITION } from 'chess.js';
-import { evaluateStep, replay, search } from './review-engine.js';
+import { DEFAULT_POSITION } from 'chess.js';
+import { reviewChess } from './review-chess.js';
+import { configureReview, evaluateStep, replay, search } from './review-engine.js';
 
 // Per review tab, never persisted. A FEN alone loses the repetition history.
 // Keep only finished searches. A branch can reuse its parent's reply search
@@ -20,7 +21,7 @@ export async function analyzeVariation({ startFen = DEFAULT_POSITION, moves, rat
   const history = replay(startFen, moves);
   const { played, game } = history;
   const last = played.at(-1);
-  const root = 'position fen ' + (played[0]?.before ?? game.fen());
+  const root = 'position fen ' + history.startFen;
   const prefix = played.length > 1 ? root + ' moves ' + played.slice(0, -1).map(move => move.lan).join(' ') : root;
   const current = last ? prefix + (played.length > 1 ? ' ' : ' moves ') + last.lan : root;
   const terminal = game.isGameOver();
@@ -38,7 +39,7 @@ export async function analyzeVariation({ startFen = DEFAULT_POSITION, moves, rat
       final, terminal, mate, step, depth: top?.depth ?? 0,
       score: sign * (top?.score ?? (mate ? -100000 : 0)) || 0,
       reply: top?.move ?? null,
-      replySan: step?.replySan ?? (top ? new Chess(game.fen()).move(top.move).san : null),
+      replySan: step?.replySan ?? (top ? reviewChess(game.fen()).move(top.move).san : null),
       pv: top ? [...top.pv] : [],
     };
     onUpdate?.(state);
@@ -49,7 +50,7 @@ export async function analyzeVariation({ startFen = DEFAULT_POSITION, moves, rat
   async function calculate(command, fen, preview) {
     if (!worker) {
       worker = new Worker('stockfish-18-lite-single.js');
-      worker.postMessage('setoption name MultiPV value 2');
+      configureReview(worker, history.startFen);
     }
     // Limit visual churn while Stockfish is deepening its search.
     let shown = false;

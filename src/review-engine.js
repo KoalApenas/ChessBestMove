@@ -1,5 +1,5 @@
-import { Chess, DEFAULT_POSITION } from 'chess.js';
-import { validGame } from './position.js';
+import { DEFAULT_POSITION } from 'chess.js';
+import { is960, normalizeStart, reviewChess } from './review-chess.js';
 import { MATE } from './tactics.js';
 import { lookupOpening } from './opening-book.js';
 import { classify } from './review-classifier.js';
@@ -17,8 +17,9 @@ export class ReviewEngineError extends Error {
 // Normalize every move before sending anything to Stockfish. Replay with a
 // single game object so repetitions and the 50-move clock survive the review.
 export function replay(startFen, moves) {
-  const game = validGame(startFen);
-  if (!game || !Array.isArray(moves)) throw new Error('Partida inválida.');
+  startFen = normalizeStart(startFen);
+  if (!startFen || !Array.isArray(moves)) throw new Error('Partida inválida.');
+  const game = reviewChess(startFen);
   const played = [];
   const positions = new Set([startFen.split(' ', 4).join(' ')]);
   let openingLength = 0;
@@ -44,12 +45,19 @@ export function replay(startFen, moves) {
     }
     played.push(move);
   }
-  return { played, game, openingLength };
+  return { startFen, played, game, openingLength };
+}
+
+// Every search replays the full line from its original root. Even after
+// castling rights expire, an earlier castle still uses king-to-rook UCI.
+export function configureReview(worker, startFen) {
+  if (is960(startFen)) worker.postMessage('setoption name UCI_Chess960 value true');
+  worker.postMessage('setoption name MultiPV value 2');
 }
 
 export function search(worker, command, fen, signal, onLines) {
   signal?.throwIfAborted();
-  const count = Math.min(2, new Chess(fen).moves().length);
+  const count = Math.min(2, reviewChess(fen).moves().length);
   return new Promise((resolve, reject) => {
     let lines;
     const collect = collectLines(count, batch => {
@@ -113,8 +121,8 @@ export function evaluateStep({ played, game, openingLength }, index, lines, next
   const reply = next?.[0].move ?? null;
   return {
     index, move: move.lan, san: move.san, before: move.before, after: move.after,
-    best, bestSan: new Chess(move.before).move(best).san,
-    reply, replySan: reply ? new Chess(move.after).move(reply).san : null,
+    best, bestSan: reviewChess(move.before).move(best).san,
+    reply, replySan: reply ? reviewChess(move.after).move(reply).san : null,
     replyPv: next?.[0].pv.slice(0, 5) ?? [],
     scoreBefore: sign * before || 0, scoreAfter: sign * after || 0,
     loss, ...classification, pv: [...pv],
@@ -131,8 +139,8 @@ export async function analyzeGame({ startFen = DEFAULT_POSITION, moves, ratings 
   if (!played.length) return;
   const worker = new Worker('stockfish-18-lite-single.js');
   try {
-    worker.postMessage('setoption name MultiPV value 2');
-    let command = 'position fen ' + played[0].before;
+    configureReview(worker, history.startFen);
+    let command = 'position fen ' + history.startFen;
     let lines = await search(worker, command, played[0].before, signal);
     for (const [index, move] of played.entries()) {
       signal?.throwIfAborted();

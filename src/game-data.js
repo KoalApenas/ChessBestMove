@@ -1,4 +1,5 @@
 import { Chess, DEFAULT_POSITION } from 'chess.js';
+import { normalizeStart, reviewChess } from './review-chess.js';
 
 const LIST = 'wc-simple-move-list, wc-move-list, .play-controller-moveList, .move-list';
 const MODAL = '.game-over-modal-header-component, .game-over-modal-title-component, .game-over-header-component';
@@ -108,11 +109,16 @@ function normalizeMove(san, pt = false) {
   return pt ? move.replace(/^[RDTC]/, piece => pieces[piece]) : move;
 }
 
-export function replayMoves(moves, pt = false, placement = null, diagnostic) {
+export function replayMoves(moves, pt = false, placement = null, diagnostic, startFen = DEFAULT_POSITION) {
   if (!moves.length || moves.length > 4096) return null;
-  const game = new Chess();
+  if (startFen !== DEFAULT_POSITION) startFen = normalizeStart(startFen);
+  if (!startFen) {
+    if (diagnostic) diagnostic.reason = 'invalid-setup';
+    return null;
+  }
+  const game = reviewChess(startFen);
   // An archive can be open at any ply, including the starting position.
-  let matchesBoard = !placement || DEFAULT_POSITION.startsWith(placement + ' ');
+  let matchesBoard = !placement || startFen.startsWith(placement + ' ');
   const result = [];
   try {
     for (const san of moves) {
@@ -140,15 +146,15 @@ export function replayMoves(moves, pt = false, placement = null, diagnostic) {
     diagnostic.source = pt ? 'localized' : moves.some(san => /=[DTC]/.test(san)) ? 'mixed' : 'standard';
     delete diagnostic.ply;
   }
-  return { startFen: DEFAULT_POSITION, moves: result, fen: game.fen(), terminal: finalBoard(game) };
+  return { startFen, moves: result, fen: game.fen(), terminal: finalBoard(game) };
 }
 
 // During SPA navigation the old, longer score sheet may still be mounted
 // when the new URL arrives. The current legal line takes priority regardless
 // of length. Reuse timestamps only if every ply agrees.
-export function completedGame(moves, placement, tracked, previous, diagnostic) {
+export function completedGame(moves, placement, tracked, previous, diagnostic, startFen = DEFAULT_POSITION) {
   if (!moves.length) {
-    const game = previous ?? (tracked?.moves.length ? tracked : null);
+    const game = [previous, tracked].find(entry => entry?.moves.length && entry.startFen === startFen) ?? null;
     if (diagnostic) Object.assign(diagnostic, { source: game ? 'tracked' : 'unknown',
       reason: game ? 'ok' : 'missing-list', count: game?.moves.length ?? 0 });
     return game;
@@ -160,9 +166,10 @@ export function completedGame(moves, placement, tracked, previous, diagnostic) {
     diagnostic.localized = moves.filter(san => /^[DTC]|=[DTC]/.test(san)).length;
     diagnostic.checks = moves.filter(san => /[+#]$/.test(san)).length;
   }
-  const replay = replayMoves(moves, false, placement, diagnostic) ?? replayMoves(moves, true, placement, diagnostic);
+  const replay = replayMoves(moves, false, placement, diagnostic, startFen) ??
+    replayMoves(moves, true, placement, diagnostic, startFen);
   if (!replay) return null;
-  return [tracked, previous].find(game => game?.moves.length === replay.moves.length &&
+  return [tracked, previous].find(game => game?.startFen === replay.startFen && game.moves.length === replay.moves.length &&
     game.moves.every((uci, index) => uci === replay.moves[index])) ?? replay;
 }
 

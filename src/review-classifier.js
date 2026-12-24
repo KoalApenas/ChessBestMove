@@ -1,4 +1,4 @@
-import { Chess } from 'chess.js';
+import { reviewChess } from './review-chess.js';
 import { MATE, VALUE, inspectMove, trickyMotif } from './tactics.js';
 import { validRating } from './review-data.js';
 
@@ -39,9 +39,9 @@ function exchange(board, square, depth = 4) {
 }
 
 export function pieceSacrifice(move) {
-  const board = new Chess(move.after);
+  const board = reviewChess(move.after);
   if (board.isInsufficientMaterial() || board.isDrawByFiftyMoves()) return null;
-  const before = new Chess(move.before);
+  const before = reviewChess(move.before);
   // Comparing a prior hanging piece requires a hypothetical pass. That
   // pass is illegal in check, but the actual evasion may still be a sacrifice.
   const comparePrior = !before.isCheck() && before.setTurn(board.turn());
@@ -72,14 +72,14 @@ export function pieceSacrifice(move) {
 }
 
 function isEndgame(move) {
-  const army = new Chess(move.before).board().flat().filter(p => p && !['k', 'p'].includes(p.type));
+  const army = reviewChess(move.before).board().flat().filter(p => p && !['k', 'p'].includes(p.type));
   return army.reduce((total, piece) => total + VALUE[piece.type], 0) <= 2000;
 }
 
 // A large positional drop alone isn't a blunder. Follow the opponent's
 // actual engine line, counting both sides of a trade, including promotions.
 function losesMaterial(move, variation) {
-  const board = new Chess(move.after);
+  const board = reviewChess(move.after);
   let balance = gain(move);
   for (const uci of variation.slice(0, 8)) {
     const next = board.move(uci);
@@ -127,8 +127,10 @@ export function classify({ move, lines, after, previousMove, variation = [], rat
     return label('great');
   }
   if ((ordinary === 'good' || ordinary === 'inaccuracy') && Math.abs(top.score) < MATE && Math.abs(after) < MATE) {
-    const choice = new Chess(move.before).move(top.move);
-    if (trickyMotif(move, previousMove, variation[0], inspectMove(move), inspectMove(choice))) return label('tricky');
+    const choice = reviewChess(move.before).move(top.move);
+    if (trickyMotif(move, previousMove, variation[0], inspectMove(move, reviewChess), inspectMove(choice, reviewChess))) {
+      return label('tricky');
+    }
   }
   return label(ordinary);
 }

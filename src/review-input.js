@@ -42,6 +42,9 @@ export function reviewInput({ board, cells, onMove, pause, settings, text }) {
   const at = name => board.querySelector('[data-square="' + name + '"]');
   const squareAt = event => document.elementFromPoint(event.clientX, event.clientY)?.closest('#board [data-square]')?.dataset.square;
   const canMove = name => name && game.get(name)?.color === game.turn() && !game.isGameOver();
+  // A Chess960 king may step to g1 or castle to g1 from the same
+  // position. Selecting the friendly rook identifies the castle.
+  const targetAt = square => targets.find(move => (move.rookFrom ?? move.to) === square);
   function draw() {
     marks.replaceChildren();
     for (const { from, to, color } of drawings.values()) marks.append(annotation(from, to, color, flipped));
@@ -53,14 +56,16 @@ export function reviewInput({ board, cells, onMove, pause, settings, text }) {
     board.toggleAttribute('data-selecting', !!name);
     for (const cell of cells) {
       const square = cell.dataset.square;
-      const move = targets.find(item => item.to === square);
+      const move = targetAt(square);
       cell.classList.toggle('legal', !!move && !move.captured);
       cell.classList.toggle('capture', !!move?.captured);
+      cell.classList.toggle('castle-target', !!move?.rookFrom);
       cell.setAttribute('aria-pressed', name === square);
       const piece = game.get(square);
       const label = piece ? text(...pieceNames[piece.type]) + ' · ' +
         (piece.color === 'w' ? text('Brancas','White') : text('Pretas','Black')) : '';
-      cell.ariaLabel = [square, label, move && text('Destino possível','Legal destination')].filter(Boolean).join(', ');
+      const action = move?.rookFrom ? text('Roque','Castle') : move && text('Destino possível','Legal destination');
+      cell.ariaLabel = [square, label, action].filter(Boolean).join(', ');
     }
   }
   function resetDrag() {
@@ -78,7 +83,7 @@ export function reviewInput({ board, cells, onMove, pause, settings, text }) {
     draw();
   }
   function choose(square, dropped = false) {
-    const move = targets.find(item => item.to === square);
+    const move = targetAt(square);
     if (!move) return select(square !== selected && canMove(square) ? square : null);
     select(null);
     if (!move.promotion) return onMove(move.lan, dropped);
@@ -113,7 +118,7 @@ export function reviewInput({ board, cells, onMove, pause, settings, text }) {
     }
     drawings.clear();
     draw();
-    if (canMove(from)) {
+    if (canMove(from) && !targetAt(from)?.rookFrom) {
       gesture.piece = at(from).querySelector('.piece');
       gesture.deselect = selected === from;
       select(from);
@@ -137,7 +142,7 @@ export function reviewInput({ board, cells, onMove, pause, settings, text }) {
     gesture.piece.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.09)';
     if (to !== gesture.to) {
       board.querySelector('.hover-target')?.classList.remove('hover-target');
-      if (targets.some(move => move.to === to)) at(to).classList.add('hover-target');
+      if (targetAt(to)) at(to).classList.add('hover-target');
       gesture.to = to;
     }
   });
@@ -156,7 +161,7 @@ export function reviewInput({ board, cells, onMove, pause, settings, text }) {
     } else if (!to) select(null);
     else if (piece && to === from) {
       if (deselect) select(null);
-    } else if (!piece || targets.some(move => move.to === to)) choose(to, !!dragging);
+    } else if (!piece || targetAt(to)) choose(to, !!dragging);
     else select(null);
   });
   board.addEventListener('lostpointercapture', () => { if (gesture) clear(); });

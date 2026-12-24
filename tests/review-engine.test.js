@@ -5,6 +5,7 @@ import { createInterface } from 'node:readline';
 import { Chess, DEFAULT_POSITION } from 'chess.js';
 import { analyzeGame } from '../src/review-engine.js';
 import { expectedPoints, ordinaryCategory, pieceSacrifice, classify } from '../src/review-classifier.js';
+import { validateReview } from '../src/review-store.js';
 
 function useWorker(t, Worker) {
   const original = globalThis.Worker;
@@ -61,6 +62,37 @@ test('reuses each root and reports White scores, mover loss and legal SAN for bo
   assert.equal(first.pointLoss, expectedPoints(50) - expectedPoints(25));
   assert.equal(second.pointLoss, expectedPoints(-25) - expectedPoints(-90));
   assert.ok(worker.commands.filter(cmd => cmd.startsWith('go ')).every(cmd => cmd.includes(' nodes ')));
+  assert.ok(!worker.commands.some(cmd => cmd.includes('UCI_Chess960')));
+});
+
+test('explicit Chess960 positions retain king-to-rook UCI and skip the standard opening book', async t => {
+  const startFen = DEFAULT_POSITION.replace('KQkq', 'HAha');
+  const worker = scriptedWorker(t, [
+    [[35, 'e2e4'], [30, 'd2d4']],
+    [[-30, 'c7c5'], [-32, 'e7e5']],
+  ]);
+  const steps = [];
+  await analyzeGame({ startFen, moves:['e2e4'] }, step => steps.push(step));
+  const [step] = steps;
+  assert.equal(worker.commands[0], 'setoption name UCI_Chess960 value true');
+  assert.equal(worker.commands.at(-2), 'position fen ' + startFen + ' moves e2e4');
+  assert.equal(step.category, 'best');
+  assert.equal(step.book, undefined);
+});
+
+test('storage and review reject malformed Chess960 positions and illegal castling before search', async t => {
+  const worker = scriptedWorker(t, []);
+  const startFen = '4k3/8/8/8/8/8/8/2K1N2R w H - 0 1';
+  for (const game of [
+    { startFen, moves:['c1h1'] }, // The knight blocks the king.
+    { startFen, moves:['c1b1\nquit'] },
+    { startFen:startFen.replace(' H ', ' B '), moves:['c1b1'] },
+    { startFen:startFen + '\nquit', moves:['c1b1'] },
+  ]) {
+    assert.equal(validateReview(game), null);
+    await assert.rejects(analyzeGame(game, assert.fail), /Partida inválida|Lance inválido/);
+  }
+  assert.equal(worker.commands.length, 0);
 });
 
 test('distinguishes non-book categories using tactical motifs, alternative lines and loss', async t => {

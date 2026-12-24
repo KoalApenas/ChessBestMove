@@ -18,6 +18,13 @@ https://github.com/KoalApenas/ChessBestMove
 * chess.js 1.4.0 by Jeff Hlywa and contributors. The BSD-2-Clause license
   is in chess.js-LICENSE.txt in the package and at
   https://github.com/jhlywa/chess.js/blob/v1.4.0/LICENSE
+* chessops 0.15.2 by Niklas Fiekas. GNU GPL v3 or later (GPL-3.0-or-later).
+  See chessops-LICENSE.txt in the package. Source code and license at
+  https://github.com/niklasf/chessops/tree/6e569db89d19c1a6d4cbd151d2c9c6e88f5174f4
+* @badrap/result 0.3.1 by Joachim Viide, a dependency of chessops.
+  Copyright (c) 2018 Badrap Oy. MIT License.
+  See badrap-result-LICENSE.txt in the package. Source code and license at
+  https://github.com/badrap/result/tree/e654b25ced8b3acb9f4fec537d4f3d589d844b9a
 * Opening names, ECO codes and lines from lichess-org/chess-openings,
   released under CC0 1.0. The extension includes an index generated from
   tables a.tsv through e.tsv by scripts/generate-opening-book.js.

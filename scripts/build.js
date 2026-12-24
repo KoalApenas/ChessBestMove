@@ -39,6 +39,8 @@ for (const suffix of ['js', 'wasm']) {
 }
 files['LICENSE.txt'] = await readFile('LICENSE');
 files['chess.js-LICENSE.txt'] = await readFile('node_modules/chess.js/LICENSE');
+files['chessops-LICENSE.txt'] = await readFile('node_modules/chessops/LICENSE.txt');
+files['badrap-result-LICENSE.txt'] = await readFile('node_modules/@badrap/result/LICENSE');
 files['NOTICES.txt'] = await readFile('NOTICES.md');
 for (const dir of new Set(Object.keys(files).map(dirname))) await mkdir('dist/' + dir, { recursive: true });
 for (const [name, content] of Object.entries(files)) await writeFile('dist/' + name, content);

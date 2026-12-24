@@ -5,6 +5,7 @@ import { createInterface } from 'node:readline';
 import { Chess, DEFAULT_POSITION } from 'chess.js';
 import { analyzeGame, ReviewEngineError } from '../src/review-engine.js';
 import { analyzeVariation } from '../src/simulation-engine.js';
+import { validateReview } from '../src/review-store.js';
 
 function useWorker(t, Worker) {
   const original = globalThis.Worker;
@@ -136,6 +137,44 @@ test('the bundled engine finds a forced reply and then grades checkmate with no 
   assert.equal(mate.step.bestSan, 'Qh4#');
   assert.equal(mate.reply, null);
   assert.equal(log.closed, 1);
+});
+
+test('Stockfish and Explore both find mate by castling with a stationary Chess960 king', async t => {
+  stockfish(t);
+  const startFen = '4rkr1/4p1p1/8/8/8/8/8/6KR w H - 0 1';
+  const position = await analyzeVariation({ startFen, moves: [] });
+  assert.equal(position.reply, 'g1h1');
+  assert.equal(position.replySan, 'O-O#');
+  assert.equal(position.score, 99999);
+  const record = validateReview({ startFen, moves:[position.reply] });
+  assert.deepEqual(record, { startFen, moves:['g1h1'] });
+  const final = await analyzeVariation(record);
+  const steps = [];
+  await analyzeGame(record, step => steps.push(step));
+  assert.ok(final.mate && final.terminal);
+  assert.deepEqual(steps, [final.step]);
+  assert.equal(final.step.after, '4rkr1/4p1p1/8/8/8/8/8/5RK1 b - - 1 1');
+  assert.equal(final.step.bestSan, 'O-O#');
+  assert.equal(final.step.category, 'best');
+});
+
+test('the complete Chess960 root remains active after both castling rights expire', async t => {
+  stockfish(t);
+  const record = validateReview({
+    startFen:'1rk4r/pppppppp/8/8/8/8/PPPPPPPP/1RK4R w KQkq - 0 1',
+    moves:['c1b1','c8h8'],
+  });
+  assert.equal(record.startFen, '1rk4r/pppppppp/8/8/8/8/PPPPPPPP/1RK4R w HBhb - 0 1');
+  const archived = [];
+  await analyzeGame(record, step => archived.push(step));
+  assert.deepEqual(archived.map(step => step.san), ['O-O-O', 'O-O']);
+  const after = '1r3rk1/pppppppp/8/8/8/8/PPPPPPPP/2KR3R w - - 2 2';
+  const branch = await analyzeVariation(record);
+  assert.equal(archived[1].after, after);
+  assert.equal(branch.step.after, after);
+  for (const reply of [archived[1].reply, branch.reply]) {
+    assert.equal(new Chess(after).move(reply).lan, reply);
+  }
 });
 
 test('aborting a real preview terminates work and cannot serve a shallow cached result', async t => {

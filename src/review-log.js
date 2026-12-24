@@ -5,7 +5,7 @@ const limit = 32;
 const stages = new Set(['read', 'open', 'analysis']);
 const reasons = new Set([
   'ok', 'invalid-move', 'board-mismatch', 'missing-list', 'invalid-game', 'open-failed',
-  'engine', 'timeout', 'analysis-failed', 'unreadable', 'too-long',
+  'engine', 'timeout', 'analysis-failed', 'unreadable', 'too-long', 'invalid-setup',
 ]);
 const sources = new Set(['standard', 'localized', 'mixed', 'tracked', 'unknown']);
 const counters = ['ply', 'count', 'icons', 'promotions', 'localized', 'checks'];

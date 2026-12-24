@@ -1,4 +1,4 @@
-import { validGame } from './position.js';
+import { normalizeStart, reviewChess } from './review-chess.js';
 import { displayName, validRating } from './review-data.js';
 
 function validatedTime(source) {
@@ -12,8 +12,9 @@ function validatedTime(source) {
 
 export function validateReview(data) {
   if (!Array.isArray(data?.moves) || !data.moves.length || data.moves.length > 4096) return null;
-  const game = validGame(data.startFen);
-  if (!game) return null;
+  const startFen = normalizeStart(data.startFen);
+  if (!startFen) return null;
+  const game = reviewChess(startFen);
   for (const uci of data.moves) {
     if (typeof uci !== 'string' || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) return null;
     try {
@@ -23,7 +24,7 @@ export function validateReview(data) {
       return null;
     }
   }
-  const record = { startFen: data.startFen, moves: data.moves };
+  const record = { startFen, moves: data.moves };
   if (data.viewer === 'w' || data.viewer === 'b') record.viewer = data.viewer;
   const w = displayName(data.players?.w), b = displayName(data.players?.b);
   if (w || b) record.players = { w, b };
