@@ -34,7 +34,10 @@ export async function analyzeVariation({ startFen = DEFAULT_POSITION, moves, rat
   function publish(before, after, final) {
     signal?.throwIfAborted();
     const top = after?.[0];
-    const step = before ? evaluateStep(history, played.length - 1, before, after, ratings) : null;
+    const evaluated = before ? evaluateStep(history, played.length - 1, before, after, ratings) : null;
+    // A shallow preview can still change its top move. Show the live
+    // reply and evaluation, but wait for both roots before showing !!.
+    const step = !final && evaluated?.category === 'brilliant' ? null : evaluated;
     const state = {
       final, terminal, mate, step, depth: top?.depth ?? 0,
       score: sign * (top?.score ?? (mate ? -100000 : 0)) || 0,

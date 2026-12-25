@@ -4,13 +4,13 @@ Review finished Chess.com games for free in Chrome or Brave, including **Odds Ch
 
 **Built by Codex, an AI by OpenAI. The extension may contain errors.** Check the suggestions before relying on them. ChessBestMove is an independent project with no affiliation with Chess.com.
 
-[Download ChessBestMove 2.1.0](https://github.com/KoalApenas/ChessBestMove/releases/download/v2.1.0/ChessBestMove-v2.1.0.zip) · [Release history](https://github.com/KoalApenas/ChessBestMove/releases)
+[Download ChessBestMove 2.2.0](https://github.com/KoalApenas/ChessBestMove/releases/download/v2.2.0/ChessBestMove-v2.2.0.zip) · [Release history](https://github.com/KoalApenas/ChessBestMove/releases)
 
 ![Exploring a variation with the evaluation bar on the left and an arrow showing Stockfish’s suggested reply](docs/simulacao.png)
 
 ## Installation
 
-1. Download **ChessBestMove-v2.1.0.zip** from the [latest release](https://github.com/KoalApenas/ChessBestMove/releases/latest). Extract it to a folder you plan to keep.
+1. Download **ChessBestMove-v2.2.0.zip** from the [latest release](https://github.com/KoalApenas/ChessBestMove/releases/latest). Extract it to a folder you plan to keep.
 2. Open `chrome://extensions` or `brave://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and select the extracted folder containing `manifest.json`.
 4. Pin the knight icon to your browser toolbar and open the extension. Select **EN** for English or **PT** for Portuguese. Your choice applies to the popup, practice board and game review.
@@ -103,11 +103,17 @@ Stockfish analyzes variations locally, even with hints turned off. The suggested
 
 The summary, move list and board share the same badge colors and symbols. **Best** and **Excellent** share a green background. A star means **Best** and a thumbs-up means **Excellent**.
 
-Before grading, the extension checks that the displayed position belongs to the game’s move sequence. When you switch games in the same tab, the current history takes priority even if the previous game was longer. Local Stockfish compares two lines at a maximum depth of 14 and a limit of 90,000 nodes per position. Analysis time depends on your device.
+Before grading, the extension checks that the displayed position belongs to the game’s move sequence. When you switch games in the same tab, the current history takes priority even if the previous game was longer. Local Stockfish compares two lines at up to depth 14 and 90,000 nodes per search. If its final choice differs from the last complete comparison, the extension repeats the search once. An unresolved disagreement rules out Brilliant. Analysis time depends on your device.
 
 **Book** identifies known opening moves and displays the ECO code and opening name only for games that start from the standard position. The local index contains 7,982 positions from 3,865 lines in the [Lichess openings database](https://github.com/lichess-org/chess-openings/tree/48a8c0e733facfdc9a3723fe882e51ec28014074). It recognizes transpositions and checks the side to move, castling rights and *en passant* availability. Known opening traps can still receive an error or mate label.
 
-**Brilliant** requires a piece or exchange sacrifice in a competitive position. The review checks legal captures and recaptures even if the opponent declined the sacrifice. It checks how close the move was to the best choice, whether the position remains viable and whether another move would have won easily. In endgames, the best line must also be significantly better than the second choice. These criteria follow [Chess.com’s explanation of brilliant moves](https://www.chess.com/article/view/how-to-play-a-brilliant-move).
+**Brilliant requires a sacrifice on Stockfish’s first choice.** The Played and Best moves must match exactly, including promotions. This is a stricter rule than [Chess.com’s published definition](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc), which also allows near-best moves. A second choice with the same score can earn Best, but never Brilliant. Explore waits for the final analysis before showing **!!**.
+
+- **Real offer.** The opponent must have a legal capture of a piece other than a pawn. The detector counts material already taken and up to ten further captures on the square. It looks for a net offer of at least 1.2 pawns, including a rook for a minor piece. Pins, defenders and newly opened lines matter. The opponent can decline the offer.
+- **New tactical idea.** Leaving an already hanging piece untouched earns no credit on its own. Moving an attacked piece to a new square can still qualify if taking it allows an immediate mate, a material-winning reply or stalemate.
+- **Competitive position.** The move must preserve reasonable chances and the second choice must not already win easily. In an endgame, the next choice must fall below the Good band, following [Chess.com’s discussion of endgame sacrifices](https://www.chess.com/article/view/how-to-play-a-brilliant-move). The material and rating cutoffs are local estimates.
+
+In the example above, **10.Ne4** is the engine’s first choice. Accepting the offer with **10...Nxe4** lets White take the queen with **11.Bxd8**. Two moves earlier, **8.Ne4** would have set the same trap, but Stockfish preferred **8.Qd2**. Only the later offer earns **!!**.
 
 Basic grades use [Chess.com’s thresholds for expected points lost](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc). Expected points range from 0 to 1, with 0.5 for an equal position. Losing a pawn in a close game can cost more expected points than losing the same pawn with a large lead.
 
@@ -120,7 +126,7 @@ Basic grades use [Chess.com’s thresholds for expected points lost](https://sup
 | Over 0.10 through 0.20 | Mistake |
 | Over 0.20 | Blunder |
 
-**Great** marks a move that decisively outperforms the second choice. **Tricky** highlights unexpected threats in a good or inaccurate move. **Miss** marks a missed win or mate. A **Blunder** must also allow mate or lose material in the engine’s continuation, following [Chess.com’s game review update](https://www.chess.com/news/view/chesscom-launches-game-review-v2). Without that evidence, the move gets a **Mistake** badge.
+**Great** highlights a critical first choice, including a unique way to save a draw or convert an advantage. **Tricky** highlights a new tactical threat in a good or inaccurate move. **Miss** marks an opportunity to win or deliver mate that slipped away. A **Blunder** also needs evidence of mate or a material loss, following [Chess.com’s game review update](https://www.chess.com/news/view/chesscom-launches-game-review-v2). The extension checks for immediate compensation, including captures on other squares. A large drop without those consequences gets Mistake or Miss.
 
 Move grades and accuracy are **independent estimates**. ChessBestMove uses the [Lichess evaluation curve](https://lichess.org/page/accuracy) as a starting point and adjusts it for the player’s visible rating. With no rating available, it uses the neutral curve. Each side’s accuracy is the average of `100 / (1 + 5 × expected points lost)` across its analyzed moves. Results can differ from Chess.com’s. Chess.com also explains why [its own instant summary and full review can disagree](https://support.chess.com/en/articles/8584089-how-does-game-review-work).
 
@@ -130,12 +136,12 @@ Move grades and accuracy are **independent estimates**. ChessBestMove uses the [
 
 | Style | How it selects moves |
 | --- | --- |
-| Default | Starts with local Stockfish. If the API returns a legal move, that becomes the first choice. The second choice is the highest-ranked local alternative. |
-| Sacrificer | Favors piece sacrifices close to the best line if the position stays sound and another move wouldn’t win easily. It then looks for ways to set up a sacrifice next turn or offer material at a small evaluation cost. |
-| Noob | Evaluates every legal move at the same depth and shows the two worst outcomes for the side to move. |
-| Tricky | Looks for a good or inaccurate move with a sacrifice, fork or mate threat absent from the best move. It filters out simple retreats and recaptures identified from the previous move. |
+| Default | Compares the local result with Stockfish.online. Protects a forced mate or an equally deep local search from a conflicting API result. A legal mate in one takes priority. |
+| Sacrificer | Favors a qualifying first-choice sacrifice, then a line that prepares a legal sacrifice next turn (up to 0.05 expected points lost), then a competitive material offer (up to 0.10). The last two choices are style preferences. |
+| Noob | Waits for a complete comparison of every legal move at the same depth, including underpromotions. Shows the two lowest scores from the moving side’s perspective. |
+| Tricky | Looks for a Good move or Inaccuracy with a sacrifice, fork or mate threat absent from the first choice. Filters out simple retreats, recaptures, apparent attacks by pinned pieces and loose pawns without a threat. |
 
-Sacrificer and Tricky draw on [Chess.com’s public criteria](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc). Chess.com considers player ratings and, for Tricky moves, how rarely players of similar strength choose the move. ChessBestMove uses local evaluations in centipawns and tactical patterns in the position. **An official badge is never guaranteed.**
+Sacrificer and Tricky draw on [Chess.com’s public criteria](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc). Chess.com considers player ratings and, for Tricky moves, how rarely players of similar strength choose the move. Hints use the neutral expected-points curve and local tactical patterns. The review uses the visible player rating when available. **An official badge is never guaranteed.**
 
 Arrows can change as the engine searches deeper. Sacrificer and Tricky preserve detected forced mates and fall back to the engine evaluation when no move matches the style.
 
@@ -184,7 +190,7 @@ node scripts/browser-test.js --online
 
 The default browser run blocks the API to exercise the local engine. The last command also tests the real API with the starting position. To run with Brave, set `BROWSER_PATH` to its executable path. Tests use temporary profiles, the bundled WebAssembly engine and local test pages that reproduce the board elements. They never open a game against a person.
 
-- Review tests cover Portuguese and English, opening badges, player names, times, ratings and categories. They check capture animations on consecutive moves, including the last move of a game. A game-switching test leaves a 42-ply move list on screen during navigation, then loads a 31-ply game. It checks the full sequence and the explanation of a declined sacrifice.
+- Review tests cover Portuguese and English, opening badges, player names, times, ratings and categories. They check capture animations on consecutive moves, including the last move of a game. A game-switching test loads 42-, 31- and 21-ply games in one tab and checks both versions of the knight offer above.
 - Custom setup tests replay an anonymized 57-ply Odds Chess game through checkmate using the PGN preview. They also check direct Chess960 detection, castling by click and drag, and undo and redo after castling.
 - Exploration tests cover clicks, dragging, keyboard controls, search cancellation, checkmate, underpromotion, *en passant*, annotations, original game preservation and the evaluation bar in both orientations. Other tests check all 60 additional SVGs, palettes, saved preferences, synthesized sounds, animation speed and local diagnostics.
 - Browser tests simulate Chess.com’s URL change, direct navigation to the short URL and switching from White to **Auto**. They check both hints for Black and both opening hints for White, including legality, opacity, visible arrow pixels and removal after an abort with no moves. They also check the post-game arrow count, switching games and a page that makes the arrows transparent.

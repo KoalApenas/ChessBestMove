@@ -1,6 +1,6 @@
 import { DEFAULT_POSITION } from 'chess.js';
 import { is960, normalizeStart, reviewChess } from './review-chess.js';
-import { MATE } from './tactics.js';
+import { MATE } from './grading.js';
 import { lookupOpening } from './opening-book.js';
 import { classify } from './review-classifier.js';
 import { collectLines } from './uci.js';
@@ -59,11 +59,16 @@ export function search(worker, command, fen, signal, onLines) {
   signal?.throwIfAborted();
   const count = Math.min(2, reviewChess(fen).moves().length);
   return new Promise((resolve, reject) => {
-    let lines;
-    const collect = collectLines(count, batch => {
-      lines = batch;
-      onLines?.(batch);
-    });
+    let lines, collect, retried = false;
+    function run() {
+      collect = collectLines(count, batch => {
+        lines = batch;
+        onLines?.(batch);
+      });
+      worker.postMessage(command);
+      // The same node budget applies in the foreground and background.
+      worker.postMessage('go depth 14 nodes 90000');
+    }
     const timer = setTimeout(() => finish(new ReviewEngineError('O Stockfish demorou para responder.', 'timeout')), 12000);
     const abort = () => finish(signal.reason);
     function finish(error) {
@@ -78,20 +83,29 @@ export function search(worker, command, fen, signal, onLines) {
     worker.onerror = () => finish(new ReviewEngineError('Não foi possível executar o Stockfish local.'));
     worker.onmessage = ({ data }) => {
       if (typeof data !== 'string') return;
-      if (data.startsWith('bestmove ')) finish();
-      else {
-        try {
+      try {
+        if (data.startsWith('bestmove ')) {
+          // The final, interrupted iteration can report a different winner
+          // with only an upper bound. Retry once with a warm hash table.
+          // Never attach !! to a root Stockfish did not confirm.
+          if (lines && data.split(' ')[1] !== lines[0].move) {
+            if (!retried) {
+              retried = true;
+              lines = undefined;
+              return run();
+            }
+            lines[0] = { ...lines[0], confirmed:false };
+          }
+          finish();
+        } else {
           collect(data);
-        } catch (error) {
-          finish(error);
         }
+      } catch (error) {
+        finish(error);
       }
     };
     try {
-      worker.postMessage(command);
-      // A fixed node budget gives the same position a repeatable search
-      // even if the tab is in the background or the computer is busy.
-      worker.postMessage('go depth 14 nodes 90000');
+      run();
     } catch (error) {
       finish(error);
     }
@@ -130,8 +144,8 @@ export function evaluateStep({ played, game, openingLength }, index, lines, next
 }
 
 /** Review a completed game progressively. Public scores are always White's.
- * One worker and one search per position, reusing the next root as the
- * previous move's resulting score. No remote service is involved. */
+ * Reuse the next root as the previous move's resulting score. No remote
+ * service is involved. */
 export async function analyzeGame({ startFen = DEFAULT_POSITION, moves, ratings }, onStep, signal) {
   signal?.throwIfAborted();
   const history = replay(startFen, moves);

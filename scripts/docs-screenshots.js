@@ -61,17 +61,17 @@ try {
     await page.goto(url + 'review.html#' + id);
     await page.locator('#status[data-phase=done]').waitFor();
   }
-  await review('Nf3 e6 e4 d5 Nc3 dxe4 Nxe4 Nf6 Nc3 g6 d4 Bg7 Bg5 O-O Ne4 Nbd7 Bb5 c5 Bxd7 Nxe4 ' +
-    'Bxd8 Rxd8 Bxc8 Rxd4 Nxd4 cxd4 Qf3 Rxc8 Qxe4 Rxc2 Qxc2', {
+  await review('Nf3 e6 e4 d5 Nc3 dxe4 Nxe4 Nf6 Nc3 g6 d4 Bg7 Bg5 O-O h4 b5 a4 b4 Ne4 Nxe4 Bxd8', {
     players: { w: 'Player A', b: 'Player B' }, ratings: { w: 625, b: 586 },
-    times: Array.from({ length: 31 }, (_, i) => i === 14 ? { elapsedMs: 9300 } : null),
+    times: Array.from({ length: 21 }, (_, i) => i === 18 ? { elapsedMs: 9300 } : null),
   });
   await page.click('#history-tab');
-  await page.click('#history [data-index="14"]');
+  await page.click('#history [data-index="18"]');
   await page.click('#summary-tab');
   await page.click('#played');
-  await page.locator('#selected').filter({ hasText: '8. Ne4' }).waitFor();
-  await page.locator('#arrows [data-move=b8d7]').waitFor();
+  await page.locator('#selected').filter({ hasText: '10. Ne4' }).waitFor();
+  await page.locator('#category').filter({ hasText: 'Brilliant' }).waitFor();
+  await page.locator('#arrows [data-move]').waitFor();
   await capture('revisao');
 
   await page.goto(url + 'diagnostics.html');

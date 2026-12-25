@@ -122,13 +122,16 @@ function explain(step, color) {
     return text('Abertura', 'Opening') + ' · ' + step.book.eco + ' · ' + step.book.name;
   }
   if (step.category === 'brilliant' && step.sacrifice) {
-    const { square, capture, counter } = step.sacrifice;
-    if (counter) return text('Se o adversário aceitar o sacrifício com ', 'If the opponent accepts the sacrifice with ') +
+    const { square, capture, counter, stalemate } = step.sacrifice;
+    const lead = text('Primeira escolha do Stockfish. ', 'Stockfish’s first choice. ');
+    if (stalemate) return lead + text('Aceitar com ', 'Accepting with ') + san(capture) +
+      text(' dá empate por afogamento.', ' forces a draw by stalemate.');
+    if (counter) return lead + text('Se o adversário aceitar com ', 'If the opponent accepts with ') +
       san(capture) + text(', a resposta ', ', ') + san(counter) +
       (counter.endsWith('#') ? text(' dá mate.', ' delivers mate.') : text(' ganha material.', ' wins material.'));
     const opponent = color === 'w' ? text('As pretas', 'Black') : text('As brancas', 'White');
-    return opponent + text(' podem capturar em ', ' can take on ') + square + text(' com ', ' with ') + san(capture)
-      + text('. Mesmo assim, o sacrifício mantém boas chances.', '. The sacrifice still preserves good chances.');
+    return lead + opponent + text(' podem capturar em ', ' can take on ') + square + text(' com ', ' with ') + san(capture)
+      + text(', mas há compensação.', ', but there is compensation.');
   }
   const sign = color === 'w' ? 1 : -1;
   if (step.best !== step.move && sign * step.scoreAfter <= -90000 && sign * step.scoreBefore > -90000) {
@@ -137,7 +140,20 @@ function explain(step, color) {
   if (step.best !== step.move && sign * step.scoreBefore >= 90000 && sign * step.scoreAfter < 90000) {
     return text('Havia um mate forçado começando com ', 'There was a forced mate starting with ') + san(step.bestSan) + '.';
   }
-  if (step.category === 'brilliant') return text('O sacrifício mantém boas chances na posição.', 'The sacrifice preserves good chances.');
+  if (step.offer) {
+    const offer = text('A peça em ', 'The piece on ') + step.offer.square + text(' pode ser tomada com ', ' can be taken with ') +
+      san(step.offer.capture) + '. ';
+    if (step.exclusion === 'different') return offer +
+      text('A primeira escolha do Stockfish foi ', 'Stockfish’s first choice was ') + san(step.bestSan) + '.';
+    if (step.exclusion === 'unconfirmed') return offer +
+      text('O Stockfish variou na escolha do melhor lance.', 'Stockfish’s top choice changed during analysis.');
+    if (step.exclusion === 'winning') return offer +
+      text('Outra opção também dava ampla vantagem.', 'Another move also gave a decisive advantage.');
+    if (step.exclusion === 'endgame') return offer +
+      text('Havia outra boa opção neste final.', 'There was another good move in this endgame.');
+    if (step.exclusion === 'unsound') return offer +
+      text('Mesmo com a melhor jogada, a posição é difícil.', 'Even with the best move, the position is difficult.');
+  }
   if (step.category === 'excellent') return text('A segunda opção do motor era bem mais fraca.', 'The engine’s second choice was much weaker.');
   if (step.category === 'tricky') return text('Este lance cria uma ameaça tática que exige atenção.', 'This move poses a tactical threat that demands care.');
   if (step.best === step.move) return text('O lance coincide com a primeira escolha do motor.', 'This matches the engine’s top choice.');

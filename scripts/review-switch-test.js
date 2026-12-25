@@ -75,12 +75,34 @@ export async function reviewSwitchTest(context, pieceHtml) {
   await review.click('#summary-tab');
   await review.click('#played');
   assert.equal(await review.textContent('#selected'), '8. Ce4');
-  assert.equal(await review.textContent('#category'), 'Brilhante');
-  assert.equal(await review.textContent('#brilliant-w'), '1');
+  assert.equal(await review.textContent('#best'), 'Dd2');
+  assert.equal(await review.textContent('#category'), 'Traiçoeiro');
+  assert.equal(await review.textContent('#brilliant-w'), '0');
   assert.equal(await review.textContent('#excellent-w'), '1');
-  assert.match(await review.textContent('#explanation'), /Cxe4.*Bxd8/);
+  assert.match(await review.textContent('#explanation'), /Cxe4.*Dd2/);
   await review.screenshot({ path:'artifacts/revisao-tatica.png', fullPage:true, animations:'disabled' });
   await review.close();
+
+  // The same knight now starts under attack. This time the offer really
+  // is the top choice, and taking it deflects the defender of the queen.
+  const third = archive('Nf3 e6 e4 d5 Nc3 dxe4 Nxe4 Nf6 Nc3 g6 d4 Bg7 Bg5 O-O h4 b5 a4 b4 Ne4 Nxe4 Bxd8',
+    {18:9.3}, '1-0');
+  await page.evaluate(({pieces, list}) => {
+    history.pushState({}, '', '/game/live/103');
+    document.getElementById('board-single').innerHTML = pieces;
+    document.querySelector('wc-simple-move-list').innerHTML = list;
+  }, {pieces:pieceHtml(third.game), list:third.list});
+  const [sacrifice] = await Promise.all([context.waitForEvent('page'), open.click()]);
+  await sacrifice.locator('#status[data-phase=done]').waitFor({ timeout:30000 });
+  await sacrifice.click('#brilliant-w');
+  assert.equal(await sacrifice.textContent('#selected'), '10. Ce4');
+  assert.equal(await sacrifice.textContent('#category'), 'Brilhante');
+  assert.equal(await sacrifice.textContent('#brilliant-w'), '1');
+  assert.equal(await sacrifice.textContent('#move'), await sacrifice.textContent('#best'));
+  assert.match(await sacrifice.textContent('#explanation'), /Primeira escolha.*Cxe4.*Bxd8/);
+  assert.equal(await sacrifice.locator('#board [data-category=brilliant]').count(), 1);
+  await sacrifice.screenshot({ path:'artifacts/revisao-brilhante.png', fullPage:true, animations:'disabled' });
+  await sacrifice.close();
   await page.close();
-  console.log('Archive switch, book moves, ratings and the sacrifice on 8.Ne4 passed.');
+  console.log('Archive switch, opening book, ratings, Tricky 8.Ne4 and Brilliant 10.Ne4 passed.');
 }

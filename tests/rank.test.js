@@ -24,6 +24,17 @@ test('default uses the online root and the best distinct legal local root', () =
   assert.deepEqual(rankMoves(start, lines.slice(0, 1), 'default', 'e2e4'), ['e2e4']);
 });
 
+test('a late API result cannot displace a deeper comparison, forced mate or clear refutation', () => {
+  const deep = [line('e2e4', 26), line('d2d4', 25)].map(item => ({ ...item, depth: 14 }));
+  assert.deepEqual(rankMoves(start, deep, 'default', 'd2d4'), ['e2e4', 'd2d4']);
+  assert.deepEqual(rankMoves(start, deep, 'default', 'g1f3'), ['e2e4', 'd2d4']);
+  assert.deepEqual(rankMoves(start, [line('e2e4', 10), line('f2f3', -200)], 'default', 'f2f3'), ['e2e4', 'f2f3']);
+  const win = '7k/8/6K1/8/8/8/8/4Q3 w - - 0 1';
+  const mate = [line('e1e5', 99998), line('e1e8', 99999)];
+  assert.deepEqual(rankMoves(win, mate, 'default', 'e1e5'), ['e1e8', 'e1e5']);
+  assert.equal(rankMoves(win, [line('e1e5', 99998)], 'default', 'e1e8')[0], 'e1e8');
+});
+
 test('online-only analysis never calls the best move the worst one', () => {
   for (const style of ['default', 'sacrifice', 'tricky']) {
     assert.deepEqual(rankMoves(start, [], style, 'g1f3'), ['g1f3']);
@@ -33,27 +44,47 @@ test('online-only analysis never calls the best move the worst one', () => {
 
 test('noob minimizes the score from Black’s perspective, including losing mates', () => {
   const fen = new Chess().move('e4').after;
-  const lines = [line('e7e5', 5), line('g7g5', -180), line('f7f6', -99998)];
+  const scores = { e7e5: 5, g7g5: -180, f7f6: -99998 };
+  const lines = new Chess(fen).moves({ verbose: true }).map(({ lan }) => line(lan, scores[lan] ?? 0));
   assert.deepEqual(rankMoves(fen, lines, 'noob', 'e7e5'), ['f7f6', 'g7g5']);
 });
 
-test('sacrifice favors Bxh7+ within a limited cost in centipawns', () => {
+test('noob waits for all legal choices including underpromotions at one depth', () => {
+  const fen = '7k/P7/8/8/8/8/8/4K3 w - - 0 1';
+  const moves = new Chess(fen).moves({ verbose: true }).map(move => move.lan);
+  const complete = moves.map(uci => line(uci, uci === 'a7a8b' ? -200 : uci === 'a7a8n' ? -20 : 10));
+  const missing = complete.filter(item => item.move !== 'a7a8b');
+  const wrongDepth = { ...line('a7a8b', 300), depth: 9 };
+  assert.deepEqual(rankMoves(fen, [...missing, wrongDepth, line('h7h6', -500)], 'noob'), []);
+  assert.deepEqual(rankMoves(fen, [...complete, wrongDepth], 'noob'), ['a7a8b', 'a7a8n']);
+  const tied = moves.map((uci, i) => ({ ...line(uci, 0), index: i + 1 }));
+  assert.deepEqual(rankMoves(fen, tied, 'noob'), moves.slice(-2).reverse());
+});
+
+test('sacrifice favors Bxh7+ within a limited cost in expected points', () => {
   const quiet = line('c2c3', 50);
   const gift = line('d3h7', -40, 'g8h7');
   assert.deepEqual(rankMoves(greekGift, [quiet, gift], 'sacrifice', 'c2c3'), ['d3h7', 'c2c3']);
   assert.deepEqual(rankMoves(greekGift, [quiet, { ...gift, score: -200 }], 'sacrifice'), ['c2c3', 'd3h7']);
 });
 
-test('a likely brilliant outranks a setup, but the setup outranks a quiet line', () => {
+test('the top sacrifice outranks preparation, which outranks a speculative offer', () => {
   const quiet = line('f1e1', 50);
   const setup = line('c2c3', 10, 'a7a6', 'd3h7');
-  const gift = line('d3h7', 45, 'g8h7');
+  const gift = line('d3h7', 55, 'g8h7');
   assert.deepEqual(rankMoves(greekGift, [quiet, setup, gift], 'sacrifice'), ['d3h7', 'c2c3']);
+  assert.deepEqual(rankMoves(greekGift, [quiet, setup, { ...gift, score: 49 }], 'sacrifice'), ['c2c3', 'd3h7']);
+  // Even on an exact tie, only Stockfish's first line gets first priority.
+  assert.equal(rankMoves(greekGift, [{ ...gift, index: 2 }, setup, { ...quiet, score: 55, index: 1 }], 'sacrifice')[0], 'c2c3');
   assert.deepEqual(rankMoves(greekGift, [quiet, setup], 'sacrifice'), ['c2c3', 'f1e1']);
   // Black blocks the diagonal. A stale continuation is no longer legal.
   const changed = line('c2c3', 10, 'f6e4', 'd3h7');
   assert.deepEqual(rankMoves(greekGift, [quiet, changed], 'sacrifice'), ['f1e1', 'c2c3']);
   assert.deepEqual(rankMoves(greekGift, [line('c2c3', 350), line('d3h7', 340)], 'sacrifice'), ['c2c3', 'd3h7']);
+});
+
+test('sacrifice avoids spending a clear advantage on a shaky piece offer', () => {
+  assert.equal(rankMoves(greekGift, [line('f1e1', 180), line('d3h7', 90)], 'sacrifice')[0], 'f1e1');
 });
 
 test('sacrifice spots the exposed queen in Légal’s trap even though the knight moves', () => {
@@ -83,6 +114,24 @@ test('tricky spots forks for both sides but rejects routine checks and out-of-ba
   for (const alt of [line('d5f6', 20), line('d5e7', 49), line('d5e7', -60)]) {
     assert.equal(rankMoves(fork, [lines[0], alt], 'tricky')[0], 'g1h1');
   }
+});
+
+test('tricky uses expected points and requires a legal, new fork', () => {
+  // The same centipawn gap can be an Excellent move in a decided game.
+  assert.equal(rankMoves(fork, [line('g1h1', 900), line('d5e7', 810)], 'tricky')[0], 'g1h1');
+  assert.equal(rankMoves(fork, [line('g1h1', 180), line('d5e7', 90)], 'tricky')[0], 'g1h1');
+  const pin = new Chess('4r2k/8/5q2/2r5/8/6N1/8/4K3 w - - 0 1');
+  assert.equal(inspectMove(pin.move('Ne4')).fork, false);
+});
+
+test('tricky distinguishes accepting en passant from declining the pawn', () => {
+  const fen = 'k7/8/8/5b2/3p4/8/4P3/6K1 w - - 0 1';
+  const quiet = line('g1h1', 50);
+  assert.equal(rankMoves(fen, [quiet, line('e2e4', 10, 'd4e3')], 'tricky')[0], quiet.move);
+  assert.equal(rankMoves(fen, [quiet, line('e2e4', 10, 'f5e4')], 'tricky')[0], quiet.move);
+  assert.equal(rankMoves(fen, [quiet, line('e2e4', 10, 'a8a7')], 'tricky')[0], 'e2e4');
+  // Without the bishop the pawn no longer creates a threat.
+  assert.equal(rankMoves(fen.replace('5b2', '8'), [quiet, line('e2e4', 10, 'a8a7')], 'tricky')[0], quiet.move);
 });
 
 test('a verified mate threat is only tricky when the best move lacks that threat', () => {

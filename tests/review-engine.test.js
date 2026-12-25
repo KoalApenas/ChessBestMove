@@ -31,7 +31,7 @@ function scriptedWorker(t, responses) {
           const value = typeof score === 'number' ? 'cp ' + score : score;
           this.onmessage?.({ data: 'info depth 8 multipv ' + (i + 1) + ' score ' + value + ' nodes 55 pv ' + pv });
         });
-        this.onmessage?.({ data: 'bestmove ' + lines[0]?.[1].split(' ')[0] });
+        this.onmessage?.({ data: 'bestmove ' + (lines.finalMove ?? lines[0]?.[1].split(' ')[0]) });
       });
     }
     terminate() { log.terminated++; }
@@ -153,11 +153,66 @@ test('a declined sacrifice has a legal answer, while a prior hanging piece is no
   const move = game.move('Ne4');
   assert.deepEqual(pieceSacrifice(move), { square: 'e4', capture: 'Nxe4', net: 320, counter: 'Bxd8' });
   const position = { move, lines: [{move:'d1d2', score:72}, {move:'f1e2', score:41}], after:-1, variation:['b8d7'] };
-  assert.equal(classify({ ...position, rating:625 }).category, 'brilliant');
+  const trick = classify({ ...position, rating:625 });
+  assert.equal(trick.category, 'tricky');
+  assert.equal(trick.exclusion, 'different');
+  assert.equal(trick.offer.counter, 'Bxd8');
+  assert.equal(trick.sacrifice, undefined);
   assert.notEqual(classify({ ...position, rating:2200 }).category, 'brilliant');
   assert.notEqual(classify({ ...position, rating:625, after:-200 }).category, 'brilliant');
   game.move('Nbd7');
   assert.equal(pieceSacrifice(game.move('Bb5')), null);
+});
+
+test('Brilliant requires the exact first choice even for ties, novice ratings and changed evaluations', () => {
+  const start = 'r1bq1rk1/ppp1bppp/2n1pn2/3pP3/3P4/3B1N2/PPP2PPP/RNBQ1RK1 w - - 0 1';
+  const move = new Chess(start).move('Bxh7+');
+  const top = {move:'c2c3',score:40};
+  const candidate = {move:move.lan,score:40};
+  for (const rating of [100, 625, 1200, 2200, 4000, undefined]) {
+    for (const score of [40, 39, 35, 10]) {
+      for (const after of [40, 39, 15, 60, 99996]) {
+        const result = classify({ move, lines:[top, {...candidate,score}], after, rating });
+        assert.notEqual(result.category, 'brilliant');
+        assert.equal(result.sacrifice, undefined);
+      }
+    }
+    const good = classify({move, lines:[candidate, top], after:40, rating, book:{eco:'C00'}});
+    assert.equal(good.category, 'brilliant');
+    assert.equal(good.pointLoss, 0);
+    assert.equal(good.sacrifice.square, 'h7');
+    const lines = [candidate, {...top,score:12}];
+    assert.notEqual(classify({move, lines, after:-300, rating}).category, 'brilliant');
+    assert.notEqual(classify({move, lines, after:40, terminal:true, rating}).category, 'brilliant');
+    assert.notEqual(classify({move, lines:[candidate], after:40, rating}).category, 'brilliant');
+    const won = classify({move, lines:[{...candidate,score:440},{...top,score:390}], after:450, rating});
+    assert.equal(won.category, 'best');
+    assert.equal(won.exclusion, 'winning');
+  }
+});
+
+test('in the endgame a sacrifice must stand apart from any other good move', () => {
+  const move = new Chess('4r1k1/8/8/8/8/3B4/8/4K3 w - - 0 1').move('Be4');
+  const grade = second => classify({move, lines:[{move:move.lan,score:0},{move:'e1d1',score:second}], after:0});
+  assert.equal(grade(-30).exclusion, 'endgame');
+  assert.equal(grade(-30).category, 'best');
+  assert.equal(grade(-85).category, 'brilliant');
+  assert.equal(grade(-85).sacrifice.capture, 'Rxe4+');
+});
+
+test('a conflict between the final bestmove and the complete ranking gets one bounded recheck', async t => {
+  const startFen = '1q3r1k/6pp/7N/1p6/2Q5/8/8/2K5 w - - 0 1';
+  const record = {startFen, moves:['c4g8']};
+  const complete = [['mate 2','c4g8'], [0,'c4b5']];
+  const interrupted = Object.assign([...complete], {finalMove:'c4b5'});
+  const reply = [['mate -1','f8g8']];
+  const worker = scriptedWorker(t, [interrupted,complete,reply, interrupted,interrupted,reply]);
+  const steps = [];
+  for (let i = 0; i < 2; i++) await analyzeGame(record, step => steps.push(step));
+  assert.equal(worker.commands.filter(s => s.startsWith('go ')).length, 6);
+  assert.equal(steps[0].category, 'brilliant');
+  assert.equal(steps[1].exclusion, 'unconfirmed');
+  assert.notEqual(steps[1].category, 'brilliant');
 });
 
 test('check evasions can be evaluated without an illegal pass, including a sacrificed blocker', () => {
@@ -192,6 +247,24 @@ test('a blunder needs both a large drop and a material loss or forced mate', () 
   assert.equal(classify({ ...testCase, after:-99993 }).category, 'blunder');
   const lost = [{move:'c3c7', score:-1500}, {move:'a1a3', score:-1600}];
   assert.notEqual(classify({ ...testCase, after:-99993, lines:lost }).category, 'blunder');
+});
+
+test('a cross-board countercapture can repay a temporary material deficit', () => {
+  const p = new Chess('3r2k1/q7/8/8/8/2R5/8/Q6K w - - 0 1');
+  const move = p.move('Rd3');
+  const lines = [{move:'a1a7', score:20}, {move:'a1a3', score:15}];
+  assert.equal(classify({move, lines, after:-500, variation:['d8d3']}).category, 'blunder');
+  assert.equal(classify({move, lines, after:-500, variation:['d8d3','a1a7']}).category, 'mistake');
+  const winning = [{move:'a1a7', score:300}, {move:'a1a3', score:20}];
+  assert.equal(classify({move, lines:winning, after:-150, variation:['d8d3','a1a7']}).category, 'miss');
+});
+
+test('a quiet king escape does not hide the material loss from a checking fork', () => {
+  const game = new Chess('2r3k1/8/8/3N4/8/8/8/6K1 b - - 0 1');
+  const move = game.move('Rc6');
+  const lines = [{move:'c8d8',score:20}, {move:'c8f8',score:5}];
+  const variation = ['d5e7','g8h7','e7c6'];
+  assert.equal(classify({move, lines, after:-500, variation}).category, 'blunder');
 });
 
 test('a routine recapture needs a costly alternative to deserve a special label', () => {

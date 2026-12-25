@@ -2,7 +2,7 @@ import { allowedSender, allowRequest } from './access.js';
 import { profiles } from './settings.js';
 import { validGame } from './position.js';
 import { collectLines, onlineBest } from './uci.js';
-import { rankMoves } from './rank.js';
+import { ONLINE_DEPTH, rankMoves } from './rank.js';
 
 const cache = new Map();
 const enginePath = 'stockfish-18-lite-single.js';
@@ -23,7 +23,7 @@ function release(worker) {
 async function fetchMove(fen, legal, signal) {
   const url = new URL('https://stockfish.online/api/s/v2.php');
   url.searchParams.set('fen', fen);
-  url.searchParams.set('depth', '13');
+  url.searchParams.set('depth', String(ONLINE_DEPTH));
   const response = await fetch(url, {
     signal, credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
   });
@@ -60,18 +60,24 @@ function analyze(port, { fen, personality, color, previousMove }) {
     const moves = rankMoves(fen, lines, personality, online, previousMove);
     if (!done && !moves.length) return;
     const depth = lines[0]?.depth;
-    let status = 'Calculando…';
+    let status = 'Calculando…', statusEn = 'Calculating…';
     if (done) {
-      if (!moves.length) status = 'Falha na análise. Reative as sugestões.';
-      else if (online) status = 'Stockfish.online · profundidade 13';
-      else status = 'Stockfish local · profundidade ' + depth;
+      if (!moves.length) {
+        status = 'Falha na análise. Reative as sugestões.';
+        statusEn = 'Analysis failed. Toggle hints to retry.';
+      } else if (moves[0] === online) {
+        status = 'Stockfish.online · profundidade ' + ONLINE_DEPTH;
+        statusEn = 'Stockfish.online · depth ' + ONLINE_DEPTH;
+      } else {
+        const compared = online ? ' + Stockfish.online ' + ONLINE_DEPTH : '';
+        status = 'Stockfish local · profundidade ' + depth + compared;
+        statusEn = 'Local Stockfish · depth ' + depth + compared;
+      }
     }
-    const statusEn = !done ? 'Calculating…' : !moves.length ? 'Analysis failed. Toggle hints to retry.'
-      : online ? 'Stockfish.online · depth 13' : 'Local Stockfish · depth ' + depth;
     const result = { moves, status, statusEn, done };
     port.postMessage(result);
     if (done) {
-      if (lines.length && (!standard || online)) {
+      if (moves.length && lines.length && (!standard || online)) {
         if (cache.size >= 64) cache.delete(cache.keys().next().value);
         cache.set(key, result);
       }

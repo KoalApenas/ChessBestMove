@@ -1,6 +1,6 @@
 {
   "name": "chessbestmove",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Chess training and game review with Stockfish for Chrome and Brave.",
   "type": "module",
   "private": true,
